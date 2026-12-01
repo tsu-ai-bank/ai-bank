@@ -4,6 +4,7 @@ from src.models.faculty import Faculty
 from src.models.faculty_competency import FacultyCompetency
 from src.models.moderator import Moderator
 from src.models.organization import Organization
+from src.models.project_passport import ProjectPassport
 from src.models.raw_document import RawDocument
 from src.models.source import Source
 
@@ -14,4 +15,5 @@ __all__ = [
     "RawDocument",
     "FacultyCompetency",
     "Moderator",
+    "ProjectPassport",
 ]
