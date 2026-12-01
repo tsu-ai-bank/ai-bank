@@ -1,5 +1,7 @@
+from __future__ import annotations
+
 from datetime import datetime
-from typing import Any
+from typing import TYPE_CHECKING, Any
 
 from sqlalchemy import (
     BigInteger,
@@ -14,10 +16,14 @@ from sqlalchemy import (
     func,
 )
 from sqlalchemy.dialects.postgresql import JSONB
-from sqlalchemy.orm import Mapped, mapped_column
+from sqlalchemy.orm import Mapped, mapped_column, relationship
 
 from src.db.base import Base
 
+if TYPE_CHECKING:
+    from src.models.faculty import Faculty
+    from src.models.moderator import Moderator
+    from src.models.raw_document import RawDocument
 
 class ProjectPassport(Base):
     __tablename__ = "project_passports"
@@ -90,4 +96,19 @@ class ProjectPassport(Base):
         server_default=func.now(),
         onupdate=func.now(),
         nullable=False,
+    )
+
+    raw_document: Mapped[RawDocument] = relationship(
+        back_populates="project_passports",
+        lazy="raise",
+    )
+
+    faculty: Mapped[Faculty] = relationship(
+        back_populates="project_passports",
+        lazy="raise",
+    )
+
+    moderator: Mapped[Moderator | None] = relationship(
+        back_populates="reviewed_passports",
+        lazy="raise",
     )
