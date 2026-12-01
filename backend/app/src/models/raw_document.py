@@ -1,4 +1,7 @@
+from __future__ import annotations
+
 from datetime import date, datetime
+from typing import TYPE_CHECKING
 
 from sqlalchemy import (
     BigInteger,
@@ -11,9 +14,14 @@ from sqlalchemy import (
     Text,
     func,
 )
-from sqlalchemy.orm import Mapped, mapped_column
+from sqlalchemy.orm import Mapped, mapped_column, relationship
 
 from src.db.base import Base
+
+if TYPE_CHECKING:
+    from src.models.organization import Organization
+    from src.models.project_passport import ProjectPassport
+    from src.models.source import Source
 
 
 class RawDocument(Base):
@@ -63,4 +71,20 @@ class RawDocument(Base):
 
     status: Mapped[str] = mapped_column(
         String(16), server_default="RAW", nullable=False
+    )
+
+    source: Mapped[Source] = relationship(
+                                            back_populates="raw_documents",
+                                            lazy="raise",
+                                        )
+
+    organization: Mapped[Organization | None] = relationship(
+        back_populates="raw_documents",
+        lazy="raise",
+    )
+
+    project_passports: Mapped[list[ProjectPassport]] = relationship(
+        back_populates="raw_document",
+        passive_deletes="all",
+        lazy="raise",
     )
