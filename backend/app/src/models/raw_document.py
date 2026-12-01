@@ -74,9 +74,9 @@ class RawDocument(Base):
     )
 
     source: Mapped[Source] = relationship(
-                                            back_populates="raw_documents",
-                                            lazy="raise",
-                                        )
+        back_populates="raw_documents",
+        lazy="raise",
+    )
 
     organization: Mapped[Organization | None] = relationship(
         back_populates="raw_documents",

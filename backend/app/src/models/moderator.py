@@ -22,6 +22,7 @@ if TYPE_CHECKING:
     from src.models.faculty import Faculty
     from src.models.project_passport import ProjectPassport
 
+
 class Moderator(Base):
     __tablename__ = "moderators"
 

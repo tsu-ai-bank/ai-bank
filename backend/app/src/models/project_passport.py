@@ -25,6 +25,7 @@ if TYPE_CHECKING:
     from src.models.moderator import Moderator
     from src.models.raw_document import RawDocument
 
+
 class ProjectPassport(Base):
     __tablename__ = "project_passports"
 

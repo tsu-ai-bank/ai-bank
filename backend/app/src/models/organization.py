@@ -10,6 +10,7 @@ from src.db.base import Base
 if TYPE_CHECKING:
     from src.models.raw_document import RawDocument
 
+
 class Organization(Base):
     __tablename__ = "organizations"
 
@@ -20,7 +21,7 @@ class Organization(Base):
     inn: Mapped[str | None] = mapped_column(String(12), unique=True, nullable=True)
 
     raw_documents: Mapped[list[RawDocument]] = relationship(
-                                                                back_populates="organization",
-                                                                passive_deletes="all",
-                                                                lazy="raise",
-                                                            )
+        back_populates="organization",
+        passive_deletes="all",
+        lazy="raise",
+    )

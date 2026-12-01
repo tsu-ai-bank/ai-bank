@@ -21,7 +21,7 @@ class Source(Base):
     name: Mapped[str | None] = mapped_column(String(255), nullable=True)
 
     raw_documents: Mapped[list[RawDocument]] = relationship(
-                                                                back_populates="source",
-                                                                passive_deletes="all",
-                                                                lazy="raise",
-                                                            )
+        back_populates="source",
+        passive_deletes="all",
+        lazy="raise",
+    )
