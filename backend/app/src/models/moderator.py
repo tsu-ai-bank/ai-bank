@@ -1,4 +1,7 @@
+from __future__ import annotations
+
 from datetime import datetime
+from typing import TYPE_CHECKING
 
 from sqlalchemy import (
     BigInteger,
@@ -11,10 +14,13 @@ from sqlalchemy import (
     func,
     true,
 )
-from sqlalchemy.orm import Mapped, mapped_column
+from sqlalchemy.orm import Mapped, mapped_column, relationship
 
 from src.db.base import Base
 
+if TYPE_CHECKING:
+    from src.models.faculty import Faculty
+    from src.models.project_passport import ProjectPassport
 
 class Moderator(Base):
     __tablename__ = "moderators"
@@ -45,4 +51,15 @@ class Moderator(Base):
         DateTime(timezone=True),
         server_default=func.now(),
         nullable=False,
+    )
+
+    faculty: Mapped[Faculty] = relationship(
+        back_populates="moderators",
+        lazy="raise",
+    )
+
+    reviewed_passports: Mapped[list[ProjectPassport]] = relationship(
+        back_populates="moderator",
+        passive_deletes="all",
+        lazy="raise",
     )
