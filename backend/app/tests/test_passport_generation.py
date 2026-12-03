@@ -99,6 +99,63 @@ async def test_failed_document_can_be_generated_again(
     assert failed.source == retried.source == passport_source
 
 
+async def test_validation_failure_logs_field_and_reason_without_input(
+    deepseek_settings: Settings,
+    passport_source: PassportSource,
+    passport_payload: dict[str, Any],
+    caplog: pytest.LogCaptureFixture,
+) -> None:
+    passport_payload["business_value"] = {"sensitive": "private-model-output"}
+    async with DeepSeekClient(
+        deepseek_settings,
+        transport=httpx.MockTransport(
+            lambda request: completion_response(json.dumps(passport_payload))
+        ),
+    ) as client:
+        result = await PassportGenerator(client).generate(passport_source)
+
+    assert result.status == "ERROR"
+    assert "document 42" in caplog.text
+    assert "business_value" in caplog.text
+    assert "string_type" in caplog.text
+    assert "Input should be a valid string" in caplog.text
+    assert "private-model-output" not in caplog.text
+    assert "sensitive" not in caplog.text
+    assert passport_source.text not in caplog.text
+    assert "unit-test-key" not in caplog.text
+    assert "'input':" not in caplog.text
+
+
+async def test_truncated_response_logs_reason_and_preserves_source(
+    deepseek_settings: Settings,
+    passport_source: PassportSource,
+    passport_payload: dict[str, Any],
+    caplog: pytest.LogCaptureFixture,
+) -> None:
+    before = passport_source.model_dump()
+    calls = 0
+
+    def handler(request: httpx.Request) -> httpx.Response:
+        nonlocal calls
+        calls += 1
+        return completion_response(json.dumps(passport_payload), finish_reason="length")
+
+    async with DeepSeekClient(
+        deepseek_settings, transport=httpx.MockTransport(handler)
+    ) as client:
+        result = await PassportGenerator(client).generate(passport_source)
+
+    assert result.status == "ERROR"
+    assert result.error is not None
+    assert result.error.code == "invalid_response"
+    assert result.error.retryable is True
+    assert result.passport is None
+    assert result.source.model_dump() == before
+    assert calls == 1
+    assert "finish_reason=length" in caplog.text
+    assert passport_source.text not in caplog.text
+
+
 async def test_authentication_error_is_recorded_without_sensitive_response(
     deepseek_settings: Settings, passport_source: PassportSource
 ) -> None:

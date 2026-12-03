@@ -3,6 +3,8 @@ from functools import lru_cache
 
 from pydantic import AnyHttpUrl, BaseModel, ConfigDict, Field, SecretStr
 
+from src.core.constants import DEEPSEEK_MAX_OUTPUT_TOKENS
+
 
 class Settings(BaseModel):
     model_config = ConfigDict(frozen=True, allow_inf_nan=False)
@@ -12,6 +14,7 @@ class Settings(BaseModel):
     deepseek_api_key: SecretStr | None = None
     deepseek_base_url: AnyHttpUrl = AnyHttpUrl("https://api.deepseek.com")
     deepseek_model: str = Field(default="deepseek-flash", min_length=1)
+    deepseek_max_output_tokens: int = Field(default=DEEPSEEK_MAX_OUTPUT_TOKENS, gt=0)
     deepseek_timeout_seconds: float = Field(default=30.0, gt=0)
     deepseek_max_retries: int = Field(default=3, ge=0, le=10)
     deepseek_requests_per_minute: int = Field(default=30, gt=0)
