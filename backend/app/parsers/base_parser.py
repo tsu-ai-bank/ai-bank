@@ -31,28 +31,28 @@ class BaseParser:
     Остальное делает база: run() фильтрует текст, is_fresh() говорит, нужен ли
     документ, save() отдаёт его дальше.
     """
+
     USER_AGENT = (
-        "TsuIndustryParser/1.0 "
-        "(+https://industry-tasks.tsu.ru/; bot@example.org)"
+        "TsuIndustryParser/1.0 (+https://industry-tasks.tsu.ru/; bot@example.org)"
     )
-    TIMEOUT = (5, 20)   # (соединение, чтение) секунды
-    REQUEST_DELAY = 1.0 # минимальная пауза между запросами
+    TIMEOUT = (5, 20)  # (соединение, чтение) секунды
+    REQUEST_DELAY = 1.0  # минимальная пауза между запросами
     DELAY_JITTER = 0.3  #  чтобы запросы не шли с одинаковыми промежутками
     RESPECT_ROBOTS = True
 
     MAX_REDIRECTS = 5
     RETRY_ATTEMPTS = 3  # всего попыток на один URL
     RETRY_STATUSES = frozenset({429, 500, 502, 503, 504})
-    RETRY_BACKOFF = 2.0  #время ожидания между попытками
+    RETRY_BACKOFF = 2.0  # время ожидания между попытками
     MAX_RETRY_WAIT = 60.0
     MAX_CRAWL_DELAY = 60.0
     ROBOTS_TTL = 24 * 3600
     ROBOTS_ERROR_TTL = 5 * 60
     # 5xx / сетевая ошибка: повторить позже
     MAX_BYTES = 5 * 1024 * 1024  # лимит тела ответа байты
-    ROBOTS_MAX_BYTES = 512 * 1024 # лимит для robots.txt
-    MAX_DOWNLOAD_TIME = 60.0   # общий лимит чтения тела, секунды
-    MAX_AGE_DAYS = 60 # старше - старая публикация; нет даты - новая
+    ROBOTS_MAX_BYTES = 512 * 1024  # лимит для robots.txt
+    MAX_DOWNLOAD_TIME = 60.0  # общий лимит чтения тела, секунды
+    MAX_AGE_DAYS = 60  # старше - старая публикация; нет даты - новая
     EMAIL_MASK = "[EMAIL]"
     PHONE_MASK = "[PHONE]"
 
@@ -66,9 +66,7 @@ class BaseParser:
         r"[\U000000a0\U00001680\U00002000-\U0000200a"
         r"\U0000202f\U0000205f\U00003000]"
     )
-    _EMAIL_RE = re.compile(
-        r"(?<![\w.+-])[\w.+-]+@[\w-]+(?:\.[\w-]+)+", re.UNICODE
-    )
+    _EMAIL_RE = re.compile(r"(?<![\w.+-])[\w.+-]+@[\w-]+(?:\.[\w-]+)+", re.UNICODE)
     _EMAIL_OBFUSCATED_RE = re.compile(
         r"(?<![\w.+-])[\w.+-]+\s*[\[(]\s*(?:at|собака)\s*[\])]\s*"
         r"[\w-]+(?:\s*(?:\.|[\[(]\s*(?:dot|точка)\s*[\])])\s*[\w-]+)+",
@@ -102,9 +100,18 @@ class BaseParser:
     # сумма с разрядами «1 250 000 000»: не телефон
     _PRICE_RE = re.compile(r"\d{1,3}(?: \d{3}){3,}")
     _RU_MONTHS = {
-        "января": 1, "февраля": 2, "марта": 3, "апреля": 4,
-        "мая": 5, "июня": 6, "июля": 7, "августа": 8,
-        "сентября": 9, "октября": 10, "ноября": 11, "декабря": 12,
+        "января": 1,
+        "февраля": 2,
+        "марта": 3,
+        "апреля": 4,
+        "мая": 5,
+        "июня": 6,
+        "июля": 7,
+        "августа": 8,
+        "сентября": 9,
+        "октября": 10,
+        "ноября": 11,
+        "декабря": 12,
     }
     _RU_DATE_RE = re.compile(
         r"(\d{1,2})\s+(" + "|".join(_RU_MONTHS) + r")\s+(\d{4})"
@@ -118,11 +125,11 @@ class BaseParser:
     # ключ -> (правила, crawl_delay, срок годности по монотонным часам)
     _robots_cache: dict[str, tuple[RobotFileParser, float | None, float]] = {}
 
-     # свойства, нужные любому потомку: ОБЪЯВЛЕНЫ, не определены.
-    title: str | None    # тег <title> / поле заголовка
+    # свойства, нужные любому потомку: ОБЪЯВЛЕНЫ, не определены.
+    title: str | None  # тег <title> / поле заголовка
     description: str | None  # тег description / поле описания
     publication_date: datetime | None  # с таймзоной или None
-    text: str # определяет run()
+    text: str  # определяет run()
 
     def __init__(
         self,
@@ -189,9 +196,8 @@ class BaseParser:
         """Если кодировка не указана"""
         content_type = resp.headers.get("Content-Type", "").lower()
         if (
-            (resp.encoding or "").lower() == "iso-8859-1"
-            and "charset" not in content_type
-        ):
+            resp.encoding or ""
+        ).lower() == "iso-8859-1" and "charset" not in content_type:
             resp.encoding = resp.apparent_encoding
 
     def parse_retry_after(self, value) -> float | None:
@@ -205,15 +211,18 @@ class BaseParser:
             when = parsedate_to_datetime(value)
         except (TypeError, ValueError):
             return None
-        if when.tzinfo is None:                     # например, "-0000": считаем UTC
+        if when.tzinfo is None:  # например, "-0000": считаем UTC
             when = when.replace(tzinfo=UTC)
         return max(0.0, (when - datetime.now(UTC)).total_seconds())
+
     @staticmethod
     def _origin(url: str) -> tuple:
         """(схема, хост, порт): креды привязываем к нему, а не к netloc."""
         p = urlparse(url)
-        return p.scheme, (p.hostname or "").lower(), p.port or (
-            443 if p.scheme == "https" else 80
+        return (
+            p.scheme,
+            (p.hostname or "").lower(),
+            p.port or (443 if p.scheme == "https" else 80),
         )
 
     @staticmethod
@@ -264,7 +273,7 @@ class BaseParser:
         Если получить не удалось - запрещаем всё."""
         parts = urlparse(url)
         origin = f"{parts.scheme}://{parts.netloc}"
-        key = f"{origin}|{self.user_agent}"         # правила зависят от имени бота
+        key = f"{origin}|{self.user_agent}"  # правила зависят от имени бота
 
         with self._lock:
             cached = self._robots_cache.get(key)
@@ -288,7 +297,7 @@ class BaseParser:
                     rp.disallow_all = True
                     ttl = self.ROBOTS_ERROR_TTLttl = self.ROBOTS_ERROR_TTL
                 elif 400 <= code < 500:
-                    rp.allow_all = True # файла нет - разрешено всё
+                    rp.allow_all = True  # файла нет - разрешено всё
                 else:
                     rp.disallow_all = True
                     ttl = self.ROBOTS_ERROR_TTL
@@ -296,7 +305,7 @@ class BaseParser:
                 resp.close()
         except (requests.RequestException, ValueError) as exc:
             logger.warning("robots.txt unavailable for %s: %s", origin, exc)
-            rp.disallow_all = True # проверить не можем - не ходим
+            rp.disallow_all = True  # проверить не можем - не ходим
             ttl = self.ROBOTS_ERROR_TTL
 
         crawl_delay = rp.crawl_delay(self.user_agent)
@@ -324,6 +333,7 @@ class BaseParser:
         raise requests.TooManyRedirects(
             f"more than {self.MAX_REDIRECTS} redirects for robots.txt"
         )
+
     def can_fetch(self, url: str | None = None) -> bool:
         """Разрешён ли URL для User-Agent?"""
         url = url or self._url
@@ -344,11 +354,9 @@ class BaseParser:
                 now = time.monotonic()
                 wait = self._last_request.get(host, 0.0) + pause - now
                 if wait <= 0:
-                    self._last_request[host] = now   # слот занят под замком
+                    self._last_request[host] = now  # слот занят под замком
                     break
-            time.sleep(
-                wait + random.uniform(0, self.DELAY_JITTER)
-            )   # спим вне замка
+            time.sleep(wait + random.uniform(0, self.DELAY_JITTER))  # спим вне замка
 
     def _retry_wait(self, attempt: int, resp=None) -> float | None:
         """Секунды до следующей попытки; None - не повторять."""
@@ -374,7 +382,7 @@ class BaseParser:
                 )
 
         for attempt in range(1, self.RETRY_ATTEMPTS + 1):
-            self._wait_for_slot(url, crawl_delay)    # каждая попытка выдерживает паузу
+            self._wait_for_slot(url, crawl_delay)  # каждая попытка выдерживает паузу
             last = attempt == self.RETRY_ATTEMPTS
             try:
                 resp = self._session.get(
@@ -388,7 +396,9 @@ class BaseParser:
                     raise
                 logger.warning(
                     "%s: %s; retry in %.1fs",
-                    self._safe_url(url), type(exc).__name__, wait,
+                    self._safe_url(url),
+                    type(exc).__name__,
+                    wait,
                 )
                 time.sleep(wait)
                 continue
@@ -398,14 +408,17 @@ class BaseParser:
                 if wait is not None:
                     logger.warning(
                         "%s: HTTP %s; retry in %.1fs",
-                        self._safe_url(url), resp.status_code, wait,
+                        self._safe_url(url),
+                        resp.status_code,
+                        wait,
                     )
                     resp.close()
                     time.sleep(wait)
                     continue
-            return resp      # успех, фатальная ошибка или попытки кончились
+            return resp  # успех, фатальная ошибка или попытки кончились
 
         raise RuntimeError("unreachable")
+
     def fetch(self, url: str | None = None, **kwargs) -> requests.Response:
         """GET с robots.txt, ограничением частоты, User-Agent, таймаутами,
         повторами и редиректами
@@ -417,14 +430,14 @@ class BaseParser:
         requests.TooManyRedirects, ValueError (непубличный адрес, большой ответ)."""
         url = url or self._url
         kwargs.setdefault("timeout", self.timeout)
-        kwargs.pop("allow_redirects", None)          # редиректы обрабатываем сами
+        kwargs.pop("allow_redirects", None)  # редиректы обрабатываем сами
         first_origin = self._origin(url)
         for _ in range(self.MAX_REDIRECTS + 1):
             self._check_public(url)
             resp = self._get_once(url, **kwargs)
             if not resp.is_redirect:
                 # 3xx без Location (например, 304): не успех
-                if 300 <= resp.status_code < 400:   
+                if 300 <= resp.status_code < 400:
                     resp.close()
                     raise requests.HTTPError(
                         f"unexpected HTTP {resp.status_code}", response=resp
@@ -448,11 +461,9 @@ class BaseParser:
             kwargs.pop("params", None)
             if self._origin(url) != first_origin:
                 # ключи на чужой origin не отдаём
-                for name in ("headers", "auth", "cookies"):   
+                for name in ("headers", "auth", "cookies"):
                     kwargs.pop(name, None)
-        raise requests.TooManyRedirects(
-            f"more than {self.MAX_REDIRECTS} redirects"
-        )
+        raise requests.TooManyRedirects(f"more than {self.MAX_REDIRECTS} redirects")
 
     # фильтр текста. HTML теги убирать до вызова run()
 
@@ -474,7 +485,7 @@ class BaseParser:
             or self._PRICE_RE.fullmatch(raw)
         ):
             return raw
-        before = m.string[max(0, m.start() - 15):m.start()]
+        before = m.string[max(0, m.start() - 15) : m.start()]
         if self._ID_CONTEXT_RE.search(before):
             return raw
         if raw.isdigit() and not self._BARE_PHONE_RE.match(digits):
@@ -483,7 +494,7 @@ class BaseParser:
 
     def mask_personal_data(self, text: str) -> str:
         """E-mail (в т.ч. 'a [at] b [dot] ru') -> [EMAIL], телефоны -> [PHONE]."""
-        text = text.replace("\x00", "")      # \x00 ниже служит меткой
+        text = text.replace("\x00", "")  # \x00 ниже служит меткой
         dates: list[str] = []
 
         def keep(m) -> str:
@@ -494,12 +505,10 @@ class BaseParser:
         text = self._EMAIL_RE.sub(self.EMAIL_MASK, text)
         text = self._DATE_INSIDE_RE.sub(
             keep, text
-        )      # даты прячем: иначе они склеиваются с соседним номером
+        )  # даты прячем: иначе они склеиваются с соседним номером
         text = self._PHONE_RE.sub(self._mask_phone, text)
         text = self._LOCAL_PHONE_RE.sub(self.PHONE_MASK, text)
-        return re.sub(
-            r"\x00(\d+)\x00", lambda m: dates[int(m.group(1))], text
-        )
+        return re.sub(r"\x00(\d+)\x00", lambda m: dates[int(m.group(1))], text)
 
     def clean_text(self, text: str | None) -> str:
         """Базовый фильтр перед сохранением: control-символы, маска ПД,
@@ -510,7 +519,7 @@ class BaseParser:
         text = self.remove_control_chars(text)
         text = self.mask_personal_data(
             text
-        )     # до схлопывания пробелов: в телефонах бывают пробелы
+        )  # до схлопывания пробелов: в телефонах бывают пробелы
         return re.sub(r"\s+", " ", text).strip()
 
     def clean_field(self, value: str | None) -> str | None:
@@ -547,18 +556,21 @@ class BaseParser:
                 )
             except (OverflowError, OSError, ValueError):
                 dt = None
-        if dt is None:                                          # RFC 2822
+        if dt is None:  # RFC 2822
             try:
                 dt = parsedate_to_datetime(value)
             except (TypeError, ValueError, IndexError):
                 pass
-        if dt is None:                                          # «8 ноября 2026 12:30»
+        if dt is None:  # «8 ноября 2026 12:30»
             m = self._RU_DATE_RE.search(value)
             if m:
                 try:
                     dt = datetime(
-                        int(m.group(3)), self._RU_MONTHS[m.group(2).lower()],
-                        int(m.group(1)), int(m.group(4) or 0), int(m.group(5) or 0),
+                        int(m.group(3)),
+                        self._RU_MONTHS[m.group(2).lower()],
+                        int(m.group(1)),
+                        int(m.group(4) or 0),
+                        int(m.group(5) or 0),
                     )
                 except ValueError:
                     dt = None

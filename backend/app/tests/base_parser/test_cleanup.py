@@ -2,24 +2,44 @@ import pytest
 
 
 class TestRemoveControlChars:
-    @pytest.mark.parametrize("char", [
-        "\x00", "\x01", "\x07", "\x08",
-        "\x0e", "\x1b", "\x7f",
-    ])
+    @pytest.mark.parametrize(
+        "char",
+        [
+            "\x00",
+            "\x01",
+            "\x07",
+            "\x08",
+            "\x0e",
+            "\x1b",
+            "\x7f",
+        ],
+    )
     def test_removes_control_chars(self, parser, char):
         assert parser.remove_control_chars(f"a{char}b") == "ab"
 
-    @pytest.mark.parametrize("char", [
-        "\u00ad",                        # soft hyphen
-        "\u200b", "\u200c", "\u200d",    # zero-width
-        "\u200e", "\u200f",              # bidi marks
-        "\u202a", "\u202b", "\u202c",
-        "\u202d", "\u202e",
-        "\u2060",                        # word joiner
-        "\u2066", "\u2067", "\u2068", "\u2069",
-        "\ufeff",                        # BOM
-        "\ufffd",                        # replacement char
-    ])
+    @pytest.mark.parametrize(
+        "char",
+        [
+            "\u00ad",  # soft hyphen
+            "\u200b",
+            "\u200c",
+            "\u200d",  # zero-width
+            "\u200e",
+            "\u200f",  # bidi marks
+            "\u202a",
+            "\u202b",
+            "\u202c",
+            "\u202d",
+            "\u202e",
+            "\u2060",  # word joiner
+            "\u2066",
+            "\u2067",
+            "\u2068",
+            "\u2069",
+            "\ufeff",  # BOM
+            "\ufffd",  # replacement char
+        ],
+    )
     def test_removes_invisible_unicode(self, parser, char):
         assert parser.remove_control_chars(f"a{char}b") == "ab"
 
@@ -27,14 +47,27 @@ class TestRemoveControlChars:
         assert parser.remove_control_chars("a\ue000\ue001b") == "ab"
         assert parser.remove_control_chars("a\U000e007fb") == "ab"
 
-    @pytest.mark.parametrize("space", [
-        "\u00a0",   # NBSP
-        "\u1680",
-        "\u2000", "\u2001", "\u2002", "\u2003",
-        "\u2004", "\u2005", "\u2006", "\u2007",
-        "\u2008", "\u2009", "\u200a",
-        "\u202f", "\u205f", "\u3000",
-    ])
+    @pytest.mark.parametrize(
+        "space",
+        [
+            "\u00a0",  # NBSP
+            "\u1680",
+            "\u2000",
+            "\u2001",
+            "\u2002",
+            "\u2003",
+            "\u2004",
+            "\u2005",
+            "\u2006",
+            "\u2007",
+            "\u2008",
+            "\u2009",
+            "\u200a",
+            "\u202f",
+            "\u205f",
+            "\u3000",
+        ],
+    )
     def test_nonstandard_spaces_to_regular(self, parser, space):
         assert parser.remove_control_chars(f"a{space}b") == "a b"
 
