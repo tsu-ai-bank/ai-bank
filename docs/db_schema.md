@@ -88,7 +88,7 @@ CHECK (status IN ('RAW', 'REJECTED', 'CANDIDATE', 'GENERATED', 'APPROVED'))
 | `raw_document_id` | `BIGINT` | FK → `raw_documents.id`, NOT NULL, ON DELETE RESTRICT | Исходный документ |
 | `faculty_id` | `BIGINT` | FK → `faculties.id`, NOT NULL, ON DELETE RESTRICT | Факультет |
 | `title` | `TEXT` | NOT NULL | Название учебного проекта, сгенерированное языковой моделью |
-| `passport_data` | `JSONB` | NOT NULL, CHECK | Содержимое семи разделов паспорта, включая рекомендуемые курсы |
+| `passport_data` | `JSONB` | NOT NULL | Содержимое шести сохраняемых разделов паспорта |
 | `moderation_status` | `VARCHAR(16)` | NOT NULL, DEFAULT `'PENDING'`, CHECK | Состояние модерации |
 | `moderated_by_id` | `BIGINT` | FK → `moderators.id`, NULL, ON DELETE RESTRICT | Проверивший модератор |
 | `moderated_at` | `TIMESTAMPTZ` | NULL | Дата решения модератора |
@@ -102,33 +102,21 @@ CONSTRAINT uq_project_passports_document_faculty
 UNIQUE (raw_document_id, faculty_id),
 
 CONSTRAINT chk_project_passports_moderation_status
-CHECK (moderation_status IN ('PENDING', 'APPROVED', 'REJECTED')),
-
-CONSTRAINT chk_project_passports_course_routing
-CHECK (
-    CASE
-        WHEN jsonb_typeof(passport_data -> 'course_routing') = 'array'
-        THEN jsonb_array_length(passport_data -> 'course_routing') BETWEEN 1 AND 4
-        ELSE FALSE
-    END
-)
+CHECK (moderation_status IN ('PENDING', 'APPROVED', 'REJECTED'))
 ```
 
-Один документ может использоваться несколькими факультетами. Для каждой пары `(raw_document_id, faculty_id)` хранится один актуальный паспорт. При успешной повторной генерации запись обновляется, отдельная версия не создаётся. При такой перегенерации `moderation_status` снова становится `PENDING`, а `moderated_by_id` и `moderated_at` сбрасываются в `NULL`. Поле `updated_at` обновляется. Ошибка генерации хранится отдельно в `passport_generations`.
+Один документ может использоваться несколькими факультетами. Для каждой пары `(raw_document_id, faculty_id)` хранится один актуальный паспорт. При успешной повторной генерации запись обновляется, отдельная версия не создаётся. При такой перегенерации `moderation_status` снова становится `PENDING`, а `moderated_by_id` и `moderated_at` сбрасываются в `NULL`. Поле `updated_at` обновляется. Ошибка генерации хранится отдельно в `passport_generations`; для её сохранения наличие паспорта не требуется.
 
-В `passport_data` предусмотрены семь разделов со следующими именами ключей:
+В `passport_data` сохраняются шесть разделов со следующими именами ключей:
 
 | Ключ | Содержание |
 |---|---|
 | `backlog` | Бэклог на четыре спринта |
 | `roles` | Роли участников команды |
 | `effort` | Трудоёмкость в часах |
-| `course_routing` | Список рекомендуемых курсов с обоснованием для каждого |
 | `stack` | Технологический стек и возможные варианты реализации |
 | `business_value` | Бизнес-ценность |
 | `custdev_guide` | Вопросы для CustDev |
-
-**Рекомендуемые курсы:** в `passport_data.course_routing` хранится массив из одного–четырёх объектов. Каждый объект содержит `course` — целое число от 1 до 4 и `rationale` — непустое обоснование выбора курса. Номера курсов не повторяются; их допустимость и уникальность проверяются.
 
 ### `passport_generations` — результаты генерации учебных паспортов
 
@@ -138,7 +126,7 @@ CHECK (
 | `raw_document_id` | `BIGINT` | FK → `raw_documents.id`, NOT NULL, ON DELETE RESTRICT | Исходный документ |
 | `faculty_id` | `BIGINT` | FK → `faculties.id`, NOT NULL, ON DELETE RESTRICT | Факультет, для которого выполнялась генерация |
 | `status` | `VARCHAR(16)` | NOT NULL, CHECK | Результат последней завершённой генерации |
-| `error` | `JSONB` | NULL, CHECK | Сведения об ошибке генерации |
+| `error` | `JSONB` | NULL, CHECK | Сериализованный объект `GenerationError` |
 | `updated_at` | `TIMESTAMPTZ` | NOT NULL, DEFAULT `now()` | Дата последнего изменения |
 
 Ограничения:
@@ -170,7 +158,7 @@ CHECK (
 | `GENERATED` | Последняя завершённая генерация прошла успешно |
 | `ERROR` | Последняя завершённая генерация закончилась ошибкой запроса или проверки ответа модели |
 
-Для каждой пары `(raw_document_id, faculty_id)` хранится один результат последней завершённой генерации. При повторной попытке эта запись обновляется, история попыток отдельно не хранится. Отсутствие записи означает, что результат завершённой генерации ещё не сохранён.
+Для каждой пары `(raw_document_id, faculty_id)` хранится один результат последней завершённой генерации. При повторной попытке эта запись обновляется, история попыток отдельно не хранится. 
 
 | Ключ | Тип | Назначение |
 |---|---|---|
@@ -179,7 +167,7 @@ CHECK (
 | `retryable` | Логическое значение | Признак возможности повторной попытки |
 | `status_code` | Целое число или `null` | HTTP-код ответа, если известен |
 
- В `message` не сохраняются ключи API, исходный ответ модели и другие конфиденциальные данные. При успешной генерации `error` содержит SQL `NULL`, а не JSON `null`. `updated_at` при изменении записи обновляется.
+Структуру объекта проверяет Pydantic перед сохранением. В `message` не сохраняются ключи API, исходный ответ модели и другие конфиденциальные данные. При успешной генерации `error` содержит SQL `NULL`, а не JSON `null`.
 
 
 ### `moderators` — модераторы
@@ -245,7 +233,7 @@ CHECK (
 | `passport_generations` | `idx_passport_generations_faculty_id` | `faculty_id` | Поиск результатов генерации для факультета |
 | `passport_generations` | `idx_passport_generations_status` | `status` | Поиск результатов генерации со статусом `ERROR` |
 
-Уникальные ограничения таблиц `faculties`, `sources`, `organizations`, `moderators` также создают индексы для своих уникальных полей, в том числе для `moderators.tsu_user_id`. Для поиска по курсам используется JSONB.
+Уникальные ограничения таблиц `faculties`, `sources`, `organizations`, `moderators` также создают индексы для своих уникальных полей, в том числе для `moderators.tsu_user_id`.
 
 ## Сохранение документов: `save_raw_documents()`
 
