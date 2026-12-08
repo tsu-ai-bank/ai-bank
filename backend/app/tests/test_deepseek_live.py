@@ -133,5 +133,9 @@ async def test_real_passport_generation_uses_exactly_one_request() -> None:
     assert transport.status_code == 200
     assert result.status == "GENERATED", report["error"]
     assert result.passport is not None
-    assert len(result.passport.model_dump()) == 7
+    assert result.passport.title.strip()
+    assert len(result.passport.model_dump(exclude={"title"})) == 7
+    courses = [route.course for route in result.passport.course_routing]
+    assert 1 <= len(courses) <= 4
+    assert len(courses) == len(set(courses))
     assert result.source == source

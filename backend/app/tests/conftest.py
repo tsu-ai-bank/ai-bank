@@ -34,6 +34,7 @@ def deepseek_settings() -> Settings:
 @pytest.fixture
 def passport_payload() -> dict[str, Any]:
     return {
+        "title": "Сервис обработки заявок",
         "backlog": [
             {
                 "number": number,

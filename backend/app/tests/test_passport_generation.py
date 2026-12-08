@@ -24,6 +24,13 @@ async def test_generation_uses_provided_competencies_and_preserves_source(
         messages = json.loads(request.content)["messages"]
         assert "JSON" in messages[0]["content"]
         assert "backlog" in messages[0]["content"]
+        assert "не должны повторяться" in messages[0]["content"]
+        response_schema = json.loads(messages[0]["content"].split("по схеме:\n", 1)[1])
+        assert "title" in response_schema["required"]
+        assert response_schema["properties"]["title"]["minLength"] == 1
+        course_schema = response_schema["properties"]["course_routing"]
+        assert course_schema["minItems"] == 1
+        assert course_schema["maxItems"] == 4
         data = json.loads(messages[1]["content"])
         assert data["faculty_competencies"] == passport_source.competencies
         assert data["document_text"] == passport_source.text
@@ -36,6 +43,7 @@ async def test_generation_uses_provided_competencies_and_preserves_source(
         result = await PassportGenerator(client).generate(passport_source)
     assert result.status == "GENERATED"
     assert result.passport is not None
+    assert result.passport.title == passport_payload["title"]
     assert result.error is None
     assert result.source is passport_source
     assert passport_source.model_dump() == before
@@ -68,6 +76,58 @@ async def test_invalid_response_marks_error_and_retains_document(
     assert result.source.document_id == 42
     assert result.source.model_dump() == before
     assert passport_source.model_dump() == before
+    assert calls == 1
+
+
+@pytest.mark.parametrize(
+    "field,value",
+    [
+        ("title", None),
+        ("title", "   "),
+        ("course_routing", []),
+        (
+            "course_routing",
+            [
+                {"course": number, "rationale": "Обоснование"}
+                for number in [1, 2, 3, 4, 1]
+            ],
+        ),
+        (
+            "course_routing",
+            [
+                {"course": 2, "rationale": "Основы программирования"},
+                {"course": 2, "rationale": "Практика разработки"},
+            ],
+        ),
+    ],
+)
+async def test_invalid_title_or_courses_preserve_source_and_allow_retry(
+    deepseek_settings: Settings,
+    passport_source: PassportSource,
+    passport_payload: dict[str, Any],
+    field: str,
+    value: Any,
+) -> None:
+    passport_payload[field] = value
+    before = passport_source.model_dump()
+    calls = 0
+
+    def handler(request: httpx.Request) -> httpx.Response:
+        nonlocal calls
+        calls += 1
+        return completion_response(json.dumps(passport_payload))
+
+    async with DeepSeekClient(
+        deepseek_settings, transport=httpx.MockTransport(handler)
+    ) as client:
+        result = await PassportGenerator(client).generate(passport_source)
+
+    assert result.status == "ERROR"
+    assert result.passport is None
+    assert result.error is not None
+    assert result.error.code == "invalid_response"
+    assert result.error.retryable is True
+    assert result.source.model_dump() == before
     assert calls == 1
 
 
