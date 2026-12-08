@@ -12,7 +12,7 @@
 | `code` | `VARCHAR(64)` | UNIQUE, NOT NULL | Код факультета, например `IPMKN` |
 | `name` | `VARCHAR(255)` | NOT NULL | Название факультета |
 
-Один факультет может иметь несколько компетенций, модераторов и учебных паспортов.
+Один факультет может иметь несколько компетенций, модераторов, учебных паспортов и результатов генерации.
 
 ### `sources` — источники
 
@@ -65,6 +65,7 @@ CHECK (status IN ('RAW', 'REJECTED', 'CANDIDATE', 'GENERATED', 'APPROVED'))
 | `GENERATED` | По документу создан учебный паспорт |
 | `APPROVED` | Есть одобренный учебный паспорт; правило для нескольких факультетов согласуется отдельно |
 
+
 `published_at` может отсутствовать. `updated_at` при изменении записи обновляется Backend: `DEFAULT now()` задаёт значение только при вставке.
 
 ### `faculty_competencies` — компетенции факультетов
@@ -113,7 +114,7 @@ CHECK (
 )
 ```
 
-Один документ может использоваться несколькими факультетами. Для каждой пары `(raw_document_id, faculty_id)` хранится один актуальный паспорт. При повторной генерации запись обновляется, отдельная версия не создаётся. При такой перегенерации `moderation_status` снова становится `PENDING`, а `moderated_by_id` и `moderated_at` сбрасываются в `NULL`. Поле `updated_at` обновляется.
+Один документ может использоваться несколькими факультетами. Для каждой пары `(raw_document_id, faculty_id)` хранится один актуальный паспорт. При успешной повторной генерации запись обновляется, отдельная версия не создаётся. При такой перегенерации `moderation_status` снова становится `PENDING`, а `moderated_by_id` и `moderated_at` сбрасываются в `NULL`. Поле `updated_at` обновляется. Ошибка генерации хранится отдельно в `passport_generations`.
 
 В `passport_data` предусмотрены семь разделов со следующими именами ключей:
 
@@ -127,7 +128,59 @@ CHECK (
 | `business_value` | Бизнес-ценность |
 | `custdev_guide` | Вопросы для CustDev |
 
-**Рекомендуемые курсы:** в `passport_data.course_routing` хранится массив из одного–четырёх объектов. Каждый объект содержит `course` — целое число от 1 до 4 и `rationale` — непустое обоснование выбора курса.
+**Рекомендуемые курсы:** в `passport_data.course_routing` хранится массив из одного–четырёх объектов. Каждый объект содержит `course` — целое число от 1 до 4 и `rationale` — непустое обоснование выбора курса. Номера курсов не повторяются; их допустимость и уникальность проверяются.
+
+### `passport_generations` — результаты генерации учебных паспортов
+
+| Поле | Тип | Ограничения | Назначение |
+|---|---|---|---|
+| `id` | `BIGINT` | PK | Идентификатор результата генерации |
+| `raw_document_id` | `BIGINT` | FK → `raw_documents.id`, NOT NULL, ON DELETE RESTRICT | Исходный документ |
+| `faculty_id` | `BIGINT` | FK → `faculties.id`, NOT NULL, ON DELETE RESTRICT | Факультет, для которого выполнялась генерация |
+| `status` | `VARCHAR(16)` | NOT NULL, CHECK | Результат последней завершённой генерации |
+| `error` | `JSONB` | NULL, CHECK | Сведения об ошибке генерации |
+| `updated_at` | `TIMESTAMPTZ` | NOT NULL, DEFAULT `now()` | Дата последнего изменения |
+
+Ограничения:
+
+```sql
+CONSTRAINT uq_passport_generations_document_faculty
+UNIQUE (raw_document_id, faculty_id),
+
+CONSTRAINT chk_passport_generations_status
+CHECK (status IN ('GENERATED', 'ERROR')),
+
+CONSTRAINT chk_passport_generations_error
+CHECK (
+    (
+        status = 'ERROR'
+        AND error IS NOT NULL
+        AND jsonb_typeof(error) = 'object'
+    )
+    OR
+    (
+        status = 'GENERATED'
+        AND error IS NULL
+    )
+)
+```
+
+| Статус | Значение |
+|---|---|
+| `GENERATED` | Последняя завершённая генерация прошла успешно |
+| `ERROR` | Последняя завершённая генерация закончилась ошибкой запроса или проверки ответа модели |
+
+Для каждой пары `(raw_document_id, faculty_id)` хранится один результат последней завершённой генерации. При повторной попытке эта запись обновляется, история попыток отдельно не хранится. Отсутствие записи означает, что результат завершённой генерации ещё не сохранён.
+
+| Ключ | Тип | Назначение |
+|---|---|---|
+| `code` | Строка | `invalid_response` или `request_failed` |
+| `message` | Строка | Описание ошибки |
+| `retryable` | Логическое значение | Признак возможности повторной попытки |
+| `status_code` | Целое число или `null` | HTTP-код ответа, если известен |
+
+ В `message` не сохраняются ключи API, исходный ответ модели и другие конфиденциальные данные. При успешной генерации `error` содержит SQL `NULL`, а не JSON `null`. `updated_at` при изменении записи обновляется.
+
 
 ### `moderators` — модераторы
 
@@ -161,12 +214,14 @@ CHECK (
 | `organizations` | `raw_documents` | `0..N` | `0..1` | `raw_documents.organization_id` |
 | `raw_documents` | `project_passports` | `0..N` | `1..1` | `project_passports.raw_document_id` |
 | `moderators` | `project_passports` | `0..N` | `0..1` | `project_passports.moderated_by_id` |
+| `raw_documents` | `passport_generations` | `0..N` | `1..1` | `passport_generations.raw_document_id` |
+| `faculties` | `passport_generations` | `0..N` | `1..1` | `passport_generations.faculty_id` |
 
 Связи `1:N` реализованы внешними ключами на стороне `N`. Поля `organization_id` и `moderated_by_id` могут быть `NULL`, остальные перечисленные внешние ключи обязательны.
 
 ### Связь факультетов с документами
 
-Между `faculties` и `raw_documents` для сформированных паспортов существует связь `M:N`. Её реализует таблица `project_passports` с двумя внешними ключами. Ограничение `UNIQUE (raw_document_id, faculty_id)` обеспечивает один актуальный паспорт для каждой пары.
+Между `faculties` и `raw_documents` для сформированных паспортов существует связь `M:N`. Её реализует таблица `project_passports` с двумя внешними ключами. Ограничение `UNIQUE (raw_document_id, faculty_id)` обеспечивает один актуальный паспорт для каждой пары. Таблица `passport_generations` также связывает эти сущности и содержит результат последней завершённой генерации для каждой пары, в том числе при отсутствии паспорта.
 
 ### Правила удаления связанных записей
 
@@ -186,6 +241,9 @@ CHECK (
 | `project_passports` | `uq_project_passports_document_faculty` (UNIQUE) | `raw_document_id`, `faculty_id` | Уникальность паспорта; поиск по `raw_document_id` |
 | `project_passports` | `idx_project_passports_faculty_id` | `faculty_id` | Поиск паспортов факультета |
 | `project_passports` | `idx_project_passports_moderated_by_id` | `moderated_by_id` | Поиск паспортов модератора |
+| `passport_generations` | `uq_passport_generations_document_faculty` (UNIQUE) | `raw_document_id`, `faculty_id` | Один результат генерации для пары; поиск по `raw_document_id` |
+| `passport_generations` | `idx_passport_generations_faculty_id` | `faculty_id` | Поиск результатов генерации для факультета |
+| `passport_generations` | `idx_passport_generations_status` | `status` | Поиск результатов генерации со статусом `ERROR` |
 
 Уникальные ограничения таблиц `faculties`, `sources`, `organizations`, `moderators` также создают индексы для своих уникальных полей, в том числе для `moderators.tsu_user_id`. Для поиска по курсам используется JSONB.
 

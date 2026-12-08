@@ -1,7 +1,7 @@
 <?xml version='1.0' encoding='utf-8'?>
 <svg xmlns="http://www.w3.org/2000/svg" width="2260" height="1350" viewBox="0 0 2260 1350" role="img" aria-labelledby="title desc">
   <title id="title">Схема базы данных в нотации Баркера</title>
-  <desc id="desc">Семь сущностей базы данных и семь связей с обязательностью и кратностью.</desc>
+  <desc id="desc">Восемь сущностей базы данных и девять связей с обязательностью и кратностью.</desc>
   <style>text{font-family:Arial,DejaVu Sans,sans-serif;fill:#000000}.head{font-size:23px;font-weight:700}.attr{font-size:19px}.edge{fill:none;stroke:#000000;stroke-width:2.6;stroke-linecap:round;stroke-linejoin:round}.dashed{stroke-dasharray:10 9}.relation{font-size:18px;fill:#000000;font-weight:600}</style>
   <rect x="0" y="0" width="2260" height="1350" fill="#ffffff" />
   <g id="relations">
@@ -54,6 +54,20 @@
     <line x1="1620" y1="759" x2="1640" y2="745" class="edge" />
     <rect x="1432" y="901" width="96" height="30" rx="4" fill="#ffffff" />
     <text x="1480" y="923" text-anchor="middle" class="relation">создает</text>
+    <polyline points="155,130 155,20 1120,20" class="edge dashed" />
+    <polyline points="1120,20 2235,20 2235,1080 2195,1080" class="edge" />
+    <line x1="2215" y1="1066" x2="2195" y2="1080" class="edge" />
+    <line x1="2215" y1="1080" x2="2195" y2="1080" class="edge" />
+    <line x1="2215" y1="1094" x2="2195" y2="1080" class="edge" />
+    <rect x="1510" y="5" width="230" height="30" rx="4" fill="#ffffff" />
+    <text x="1625" y="27" text-anchor="middle" class="relation">получает результат</text>
+    <polyline points="1315,1200 1475,1200" class="edge dashed" />
+    <polyline points="1475,1200 1640,1200" class="edge" />
+    <line x1="1620" y1="1186" x2="1640" y2="1200" class="edge" />
+    <line x1="1620" y1="1200" x2="1640" y2="1200" class="edge" />
+    <line x1="1620" y1="1214" x2="1640" y2="1200" class="edge" />
+    <rect x="1370" y="1163" width="212" height="30" rx="4" fill="#ffffff" />
+    <text x="1476" y="1185" text-anchor="middle" class="relation">имеет результат</text>
   </g>
   <g id="entities">
     <g id="faculties">
@@ -259,6 +273,35 @@
         <tspan dx="10">created_at</tspan>
       </text>
       <text x="1665" y="810" class="attr">
+        <tspan font-weight="700">*</tspan>
+        <tspan dx="10">updated_at</tspan>
+      </text>
+    </g>
+    <g id="passport_generations">
+      <rect x="1640" y="1000" width="555" height="262" rx="18" fill="#ffffff" stroke="#000000" stroke-width="2.2" />
+      <line x1="1640" y1="1053" x2="2195" y2="1053" stroke="#000000" stroke-width="1.8" />
+      <text x="1662" y="1035" class="head">passport_generations</text>
+      <text x="1665" y="1083" class="attr">
+        <tspan font-weight="700">#</tspan>
+        <tspan dx="10">id</tspan>
+      </text>
+      <text x="1665" y="1111" class="attr">
+        <tspan font-weight="700">*</tspan>
+        <tspan dx="10">raw_document_id  (FK)</tspan>
+      </text>
+      <text x="1665" y="1139" class="attr">
+        <tspan font-weight="700">*</tspan>
+        <tspan dx="10">faculty_id  (FK)</tspan>
+      </text>
+      <text x="1665" y="1167" class="attr">
+        <tspan font-weight="700">*</tspan>
+        <tspan dx="10">status</tspan>
+      </text>
+      <text x="1665" y="1195" class="attr">
+        <tspan font-weight="700">○</tspan>
+        <tspan dx="10">error</tspan>
+      </text>
+      <text x="1665" y="1223" class="attr">
         <tspan font-weight="700">*</tspan>
         <tspan dx="10">updated_at</tspan>
       </text>
