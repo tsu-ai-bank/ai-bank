@@ -88,7 +88,7 @@ CHECK (status IN ('RAW', 'REJECTED', 'CANDIDATE', 'GENERATED', 'APPROVED'))
 | `raw_document_id` | `BIGINT` | FK → `raw_documents.id`, NOT NULL, ON DELETE RESTRICT | Исходный документ |
 | `faculty_id` | `BIGINT` | FK → `faculties.id`, NOT NULL, ON DELETE RESTRICT | Факультет |
 | `title` | `TEXT` | NOT NULL | Название учебного проекта, сгенерированное языковой моделью |
-| `passport_data` | `JSONB` | NOT NULL | Содержимое шести сохраняемых разделов паспорта |
+| `passport_data` | `JSONB` | NOT NULL | Содержимое семи разделов паспорта |
 | `moderation_status` | `VARCHAR(16)` | NOT NULL, DEFAULT `'PENDING'`, CHECK | Состояние модерации |
 | `moderated_by_id` | `BIGINT` | FK → `moderators.id`, NULL, ON DELETE RESTRICT | Проверивший модератор |
 | `moderated_at` | `TIMESTAMPTZ` | NULL | Дата решения модератора |
@@ -107,13 +107,14 @@ CHECK (moderation_status IN ('PENDING', 'APPROVED', 'REJECTED'))
 
 Один документ может использоваться несколькими факультетами. Для каждой пары `(raw_document_id, faculty_id)` хранится один актуальный паспорт. При успешной повторной генерации запись обновляется, отдельная версия не создаётся. При такой перегенерации `moderation_status` снова становится `PENDING`, а `moderated_by_id` и `moderated_at` сбрасываются в `NULL`. Поле `updated_at` обновляется. Ошибка генерации хранится отдельно в `passport_generations`; для её сохранения наличие паспорта не требуется.
 
-В `passport_data` сохраняются шесть разделов со следующими именами ключей:
+В `passport_data` сохраняются семь разделов со следующими именами ключей:
 
 | Ключ | Содержание |
 |---|---|
 | `backlog` | Бэклог на четыре спринта |
 | `roles` | Роли участников команды |
 | `effort` | Трудоёмкость в часах |
+| `course_routing` | Список рекомендуемых курсов с обоснованием каждого |
 | `stack` | Технологический стек и возможные варианты реализации |
 | `business_value` | Бизнес-ценность |
 | `custdev_guide` | Вопросы для CustDev |
