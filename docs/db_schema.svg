@@ -133,7 +133,7 @@
       </text>
     </g>
     <g id="moderators">
-      <rect x="790" y="480" width="525" height="290" rx="18" fill="#ffffff" stroke="#000000" stroke-width="2.2" />
+      <rect x="790" y="480" width="525" height="318" rx="18" fill="#ffffff" stroke="#000000" stroke-width="2.2" />
       <line x1="790" y1="533" x2="1315" y2="533" stroke="#000000" stroke-width="1.8" />
       <text x="812" y="515" class="head">moderators</text>
       <text x="815" y="563" class="attr">
@@ -149,18 +149,22 @@
         <tspan dx="10">login</tspan>
       </text>
       <text x="815" y="647" class="attr">
-        <tspan font-weight="700">*</tspan>
+        <tspan font-weight="700">○</tspan>
         <tspan dx="10">password_hash</tspan>
       </text>
       <text x="815" y="675" class="attr">
-        <tspan font-weight="700">*</tspan>
-        <tspan dx="10">role</tspan>
+        <tspan font-weight="700">○</tspan>
+        <tspan dx="10">tsu_user_id</tspan>
       </text>
       <text x="815" y="703" class="attr">
         <tspan font-weight="700">*</tspan>
-        <tspan dx="10">is_active</tspan>
+        <tspan dx="10">role</tspan>
       </text>
       <text x="815" y="731" class="attr">
+        <tspan font-weight="700">*</tspan>
+        <tspan dx="10">is_active</tspan>
+      </text>
+      <text x="815" y="759" class="attr">
         <tspan font-weight="700">*</tspan>
         <tspan dx="10">created_at</tspan>
       </text>
@@ -215,7 +219,7 @@
       </text>
     </g>
     <g id="project_passports">
-      <rect x="1640" y="475" width="555" height="402" rx="18" fill="#ffffff" stroke="#000000" stroke-width="2.2" />
+      <rect x="1640" y="475" width="555" height="374" rx="18" fill="#ffffff" stroke="#000000" stroke-width="2.2" />
       <line x1="1640" y1="528" x2="2195" y2="528" stroke="#000000" stroke-width="1.8" />
       <text x="1662" y="510" class="head">project_passports</text>
       <text x="1665" y="558" class="attr">
@@ -235,30 +239,26 @@
         <tspan dx="10">title</tspan>
       </text>
       <text x="1665" y="670" class="attr">
-        <tspan font-weight="700">○</tspan>
-        <tspan dx="10">recommended_course</tspan>
-      </text>
-      <text x="1665" y="698" class="attr">
         <tspan font-weight="700">*</tspan>
         <tspan dx="10">passport_data</tspan>
       </text>
-      <text x="1665" y="726" class="attr">
+      <text x="1665" y="698" class="attr">
         <tspan font-weight="700">*</tspan>
         <tspan dx="10">moderation_status</tspan>
       </text>
-      <text x="1665" y="754" class="attr">
+      <text x="1665" y="726" class="attr">
         <tspan font-weight="700">○</tspan>
         <tspan dx="10">moderated_by_id  (FK)</tspan>
       </text>
-      <text x="1665" y="782" class="attr">
+      <text x="1665" y="754" class="attr">
         <tspan font-weight="700">○</tspan>
         <tspan dx="10">moderated_at</tspan>
       </text>
-      <text x="1665" y="810" class="attr">
+      <text x="1665" y="782" class="attr">
         <tspan font-weight="700">*</tspan>
         <tspan dx="10">created_at</tspan>
       </text>
-      <text x="1665" y="838" class="attr">
+      <text x="1665" y="810" class="attr">
         <tspan font-weight="700">*</tspan>
         <tspan dx="10">updated_at</tspan>
       </text>

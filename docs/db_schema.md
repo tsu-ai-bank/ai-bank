@@ -86,9 +86,8 @@ CHECK (status IN ('RAW', 'REJECTED', 'CANDIDATE', 'GENERATED', 'APPROVED'))
 | `id` | `BIGINT` | PK | Идентификатор паспорта |
 | `raw_document_id` | `BIGINT` | FK → `raw_documents.id`, NOT NULL, ON DELETE RESTRICT | Исходный документ |
 | `faculty_id` | `BIGINT` | FK → `faculties.id`, NOT NULL, ON DELETE RESTRICT | Факультет |
-| `title` | `TEXT` | NOT NULL | Название учебного проекта |
-| `recommended_course` | `SMALLINT` | NULL, CHECK (от 1 до 4) | Рекомендуемый курс |
-| `passport_data` | `JSONB` | NOT NULL | Содержимое паспорта |
+| `title` | `TEXT` | NOT NULL | Название учебного проекта, сгенерированное языковой моделью |
+| `passport_data` | `JSONB` | NOT NULL, CHECK | Содержимое семи разделов паспорта, включая рекомендуемые курсы |
 | `moderation_status` | `VARCHAR(16)` | NOT NULL, DEFAULT `'PENDING'`, CHECK | Состояние модерации |
 | `moderated_by_id` | `BIGINT` | FK → `moderators.id`, NULL, ON DELETE RESTRICT | Проверивший модератор |
 | `moderated_at` | `TIMESTAMPTZ` | NULL | Дата решения модератора |
@@ -104,8 +103,14 @@ UNIQUE (raw_document_id, faculty_id),
 CONSTRAINT chk_project_passports_moderation_status
 CHECK (moderation_status IN ('PENDING', 'APPROVED', 'REJECTED')),
 
-CONSTRAINT chk_project_passports_recommended_course
-CHECK (recommended_course BETWEEN 1 AND 4)
+CONSTRAINT chk_project_passports_course_routing
+CHECK (
+    CASE
+        WHEN jsonb_typeof(passport_data -> 'course_routing') = 'array'
+        THEN jsonb_array_length(passport_data -> 'course_routing') BETWEEN 1 AND 4
+        ELSE FALSE
+    END
+)
 ```
 
 Один документ может использоваться несколькими факультетами. Для каждой пары `(raw_document_id, faculty_id)` хранится один актуальный паспорт. При повторной генерации запись обновляется, отдельная версия не создаётся. При такой перегенерации `moderation_status` снова становится `PENDING`, а `moderated_by_id` и `moderated_at` сбрасываются в `NULL`. Поле `updated_at` обновляется.
@@ -117,12 +122,12 @@ CHECK (recommended_course BETWEEN 1 AND 4)
 | `backlog` | Бэклог на четыре спринта |
 | `roles` | Роли участников команды |
 | `effort` | Трудоёмкость в часах |
-| `course_routing` | Обоснование рекомендованного курса |
+| `course_routing` | Список рекомендуемых курсов с обоснованием для каждого |
 | `stack` | Технологический стек и возможные варианты реализации |
 | `business_value` | Бизнес-ценность |
 | `custdev_guide` | Вопросы для CustDev |
 
-**Рекомендуемый курс:** значение хранится в `project_passports.recommended_course`. В `course_routing` хранится обоснование выбора, без второй копии числового значения курса. Конкретную структуру вложенных JSON-полей необходимо сверить со схемой Backend/AI.
+**Рекомендуемые курсы:** в `passport_data.course_routing` хранится массив из одного–четырёх объектов. Каждый объект содержит `course` — целое число от 1 до 4 и `rationale` — непустое обоснование выбора курса.
 
 ### `moderators` — модераторы
 
@@ -131,12 +136,15 @@ CHECK (recommended_course BETWEEN 1 AND 4)
 | `id` | `BIGINT` | PK | Идентификатор модератора |
 | `faculty_id` | `BIGINT` | FK → `faculties.id`, NOT NULL, ON DELETE RESTRICT | Один факультет модератора |
 | `login` | `VARCHAR(150)` | UNIQUE, NOT NULL | Логин |
-| `password_hash` | `TEXT` | NOT NULL | Хэш пароля |
+| `password_hash` | `TEXT` | NULL | Хэш пароля для временного входа по логину и паролю |
+| `tsu_user_id` | `TEXT` | UNIQUE, NULL | Идентификатор пользователя в системе авторизации ТГУ |
 | `role` | `VARCHAR(32)` | NOT NULL | Роль пользователя |
 | `is_active` | `BOOLEAN` | NOT NULL, DEFAULT `TRUE` | Активность учётной записи |
 | `created_at` | `TIMESTAMPTZ` | NOT NULL, DEFAULT `now()` | Дата создания |
 
 Модератор привязан к одному факультету. Проверять паспорта другого факультета ему нельзя.
+
+До подключения авторизации ТГУ используется вход по логину и паролю. При подключении авторизации ТГУ идентификатор пользователя сохраняется в `tsu_user_id`. Для входа по паролю должен быть задан `password_hash`, для входа через ТГУ — `tsu_user_id`. Backend проверяет активность учётной записи и наличие данных для соответствующего способа входа. Тип `TEXT` для `tsu_user_id` используется до уточнения формата идентификатора ТГУ. Поле `login` остаётся обязательным.
 
 
 ## Связи между таблицами
@@ -179,7 +187,7 @@ CHECK (recommended_course BETWEEN 1 AND 4)
 | `project_passports` | `idx_project_passports_faculty_id` | `faculty_id` | Поиск паспортов факультета |
 | `project_passports` | `idx_project_passports_moderated_by_id` | `moderated_by_id` | Поиск паспортов модератора |
 
-Уникальные ограничения таблиц `faculties`, `sources`, `organizations`, `moderators` также создают индексы для своих уникальных полей. 
+Уникальные ограничения таблиц `faculties`, `sources`, `organizations`, `moderators` также создают индексы для своих уникальных полей, в том числе для `moderators.tsu_user_id`. Для поиска по курсам используется JSONB.
 
 ## Сохранение документов: `save_raw_documents()`
 
