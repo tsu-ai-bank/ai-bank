@@ -16,9 +16,14 @@ from tests.fakes import FakeClock, completion_response
 pytestmark = pytest.mark.anyio
 
 
-async def test_request_uses_configured_key_model_and_timeout(
-    deepseek_settings: Settings,
+@pytest.mark.parametrize("max_output_tokens", [4096, 8192])
+async def test_request_uses_configured_key_model_timeout_and_token_budget(
+    deepseek_settings: Settings, max_output_tokens: int
 ) -> None:
+    settings = deepseek_settings.model_copy(
+        update={"deepseek_max_output_tokens": max_output_tokens}
+    )
+
     def handler(request: httpx.Request) -> httpx.Response:
         assert request.url == "https://api.deepseek.com/chat/completions"
         assert request.headers["Authorization"] == "Bearer unit-test-key"
@@ -27,6 +32,7 @@ async def test_request_uses_configured_key_model_and_timeout(
         assert payload["model"] == deepseek_settings.deepseek_model
         assert payload["response_format"] == {"type": "json_object"}
         assert payload["thinking"] == {"type": "disabled"}
+        assert payload["max_tokens"] == max_output_tokens
         assert payload["stream"] is False
         assert payload["messages"] == [
             {"role": "system", "content": "Return JSON"},
@@ -35,7 +41,7 @@ async def test_request_uses_configured_key_model_and_timeout(
         return completion_response('{"ok": true}')
 
     async with DeepSeekClient(
-        deepseek_settings, transport=httpx.MockTransport(handler)
+        settings, transport=httpx.MockTransport(handler)
     ) as client:
         content = await client.complete_json(
             system_prompt="Return JSON", user_prompt="Source text"
@@ -166,7 +172,19 @@ async def test_exhausted_timeout_returns_sanitized_error(
 
 
 @pytest.mark.parametrize(
-    "retry_after,expected", [("4", 4.0), ("bad", 1.0), ("nan", 1.0)]
+    "retry_after,expected",
+    [
+        ("4", 4.0),
+        ("60", 60.0),
+        ("3600", 60.0),
+        ("Thu, 01 Jan 2099 00:00:00 GMT", 60.0),
+        ("Sat, 01 Jan 2000 00:00:00 GMT", 1.0),
+        ("Thu, 01 Jan 2099 00:00:00", 1.0),
+        ("-10", 1.0),
+        ("bad", 1.0),
+        ("nan", 1.0),
+        ("inf", 1.0),
+    ],
 )
 async def test_retry_after_is_respected(
     deepseek_settings: Settings, retry_after: str, expected: float
@@ -189,6 +207,54 @@ async def test_retry_after_is_respected(
     ) as client:
         await client.complete_json(system_prompt="JSON", user_prompt="x")
     assert clock.sleeps == [expected]
+
+
+@pytest.mark.parametrize("retry_after", [None, "bad", "nan", "inf"])
+async def test_exponential_backoff_is_capped_with_invalid_or_missing_retry_after(
+    deepseek_settings: Settings, retry_after: str | None
+) -> None:
+    clock = FakeClock()
+    settings = deepseek_settings.model_copy(
+        update={"deepseek_retry_base_seconds": 40.0, "deepseek_max_retries": 3}
+    )
+    headers = {} if retry_after is None else {"Retry-After": retry_after}
+    calls = 0
+
+    def handler(request: httpx.Request) -> httpx.Response:
+        nonlocal calls
+        calls += 1
+        return httpx.Response(503, headers=headers)
+
+    async with DeepSeekClient(
+        settings,
+        transport=httpx.MockTransport(handler),
+        sleep=clock.sleep,
+        clock=clock.monotonic,
+    ) as client:
+        with pytest.raises(DeepSeekRequestError):
+            await client.complete_json(system_prompt="JSON", user_prompt="x")
+    assert calls == 4
+    assert clock.sleeps == [40.0, 60.0, 60.0]
+
+
+async def test_transport_error_backoff_is_capped(deepseek_settings: Settings) -> None:
+    clock = FakeClock()
+    settings = deepseek_settings.model_copy(
+        update={"deepseek_retry_base_seconds": 3600.0}
+    )
+
+    def handler(request: httpx.Request) -> httpx.Response:
+        raise httpx.ReadTimeout("Connection timed out", request=request)
+
+    async with DeepSeekClient(
+        settings,
+        transport=httpx.MockTransport(handler),
+        sleep=clock.sleep,
+        clock=clock.monotonic,
+    ) as client:
+        with pytest.raises(DeepSeekRequestError):
+            await client.complete_json(system_prompt="JSON", user_prompt="x")
+    assert clock.sleeps == [60.0, 60.0]
 
 
 async def test_concurrent_requests_and_retries_share_rate_limit(

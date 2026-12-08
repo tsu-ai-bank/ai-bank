@@ -1,3 +1,5 @@
+import logging
+
 from pydantic import ValidationError
 
 from src.core.prompts import PASSPORT_SYSTEM_PROMPT, build_passport_user_prompt
@@ -13,6 +15,8 @@ from src.services.deepseek import (
     DeepSeekResponseError,
 )
 
+logger = logging.getLogger(__name__)
+
 
 class PassportGenerator:
     def __init__(self, client: DeepSeekClient) -> None:
@@ -25,7 +29,17 @@ class PassportGenerator:
                 user_prompt=build_passport_user_prompt(source),
             )
             passport = ProjectPassport.model_validate_json(content)
-        except (ValidationError, DeepSeekResponseError):
+        except (ValidationError, DeepSeekResponseError) as exc:
+            details = (
+                exc.errors(
+                    include_input=False, include_context=False, include_url=False
+                )
+                if isinstance(exc, ValidationError)
+                else str(exc)
+            )
+            logger.warning(
+                f"Invalid DeepSeek response, document {source.document_id}: {details}"
+            )
             error = GenerationError(
                 code="invalid_response",
                 message="DeepSeek response does not match the passport schema",

@@ -12,7 +12,7 @@ import httpx
 from src.core.config import Settings, get_settings
 from src.core.constants import (
     DEEPSEEK_CHAT_COMPLETIONS_PATH,
-    DEEPSEEK_MAX_OUTPUT_TOKENS,
+    DEEPSEEK_MAX_RETRY_WAIT_SECONDS,
     SECONDS_PER_MINUTE,
 )
 
@@ -36,6 +36,7 @@ class DeepSeekResponseError(Exception):
     """The response is incomplete or is not a chat completion."""
 
 
+# TODO [Backend] Общий лимит DeepSeek для нескольких Celery-воркеров #54
 class RequestRateLimiter:
     """Space request starts across concurrent calls to the same client."""
 
@@ -104,7 +105,7 @@ class DeepSeekClient:
             ],
             "response_format": {"type": "json_object"},
             "thinking": {"type": "disabled"},
-            "max_tokens": DEEPSEEK_MAX_OUTPUT_TOKENS,
+            "max_tokens": self._settings.deepseek_max_output_tokens,
             "stream": False,
         }
         for attempt in range(self._settings.deepseek_max_retries + 1):
@@ -137,7 +138,10 @@ class DeepSeekClient:
         raise AssertionError("Retry loop exited without a response")
 
     def _retry_delay(self, attempt: int, retry_after: str | None = None) -> float:
-        fallback = self._settings.deepseek_retry_base_seconds * 2**attempt
+        fallback = min(
+            DEEPSEEK_MAX_RETRY_WAIT_SECONDS,
+            self._settings.deepseek_retry_base_seconds * 2**attempt,
+        )
         if retry_after is None:
             return fallback
         try:
@@ -150,13 +154,17 @@ class DeepSeekClient:
                 return fallback
         if not math.isfinite(seconds):
             return fallback
-        return max(fallback, seconds)
+        return min(DEEPSEEK_MAX_RETRY_WAIT_SECONDS, max(fallback, seconds))
 
     @staticmethod
     def _read_content(response: httpx.Response) -> str:
         try:
             choice = response.json()["choices"][0]
             content = choice["message"]["content"]
+            if choice.get("finish_reason") == "length":
+                raise DeepSeekResponseError(
+                    "DeepSeek exceeded the output token budget (finish_reason=length)"
+                )
             if choice.get("finish_reason") != "stop":
                 raise DeepSeekResponseError("DeepSeek did not finish the response")
             if not isinstance(content, str) or not content.strip():
