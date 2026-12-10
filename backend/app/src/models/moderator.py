@@ -38,7 +38,13 @@ class Moderator(Base):
 
     login: Mapped[str] = mapped_column(String(150), unique=True, nullable=False)
 
-    password_hash: Mapped[str] = mapped_column(Text, nullable=False)
+    password_hash: Mapped[str | None] = mapped_column(Text, nullable=True)
+
+    tsu_user_id: Mapped[str | None] = mapped_column(
+        Text,
+        unique=True,
+        nullable=True,
+    )
 
     role: Mapped[str] = mapped_column(String(32), nullable=False)
 

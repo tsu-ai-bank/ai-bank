@@ -9,7 +9,6 @@ from sqlalchemy import (
     DateTime,
     ForeignKey,
     Index,
-    SmallInteger,
     String,
     Text,
     UniqueConstraint,
@@ -39,10 +38,6 @@ class ProjectPassport(Base):
             "moderation_status IN ('PENDING', 'APPROVED', 'REJECTED')",
             name="chk_project_passports_moderation_status",
         ),
-        CheckConstraint(
-            "recommended_course BETWEEN 1 AND 4",
-            name="chk_project_passports_recommended_course",
-        ),
         Index("idx_project_passports_faculty_id", "faculty_id"),
         Index(
             "idx_project_passports_moderated_by_id",
@@ -65,8 +60,6 @@ class ProjectPassport(Base):
     )
 
     title: Mapped[str] = mapped_column(Text, nullable=False)
-
-    recommended_course: Mapped[int | None] = mapped_column(SmallInteger, nullable=True)
 
     passport_data: Mapped[dict[str, Any]] = mapped_column(JSONB, nullable=False)
 

@@ -20,6 +20,7 @@ from src.db.base import Base
 
 if TYPE_CHECKING:
     from src.models.organization import Organization
+    from src.models.passport_generation import PassportGeneration
     from src.models.project_passport import ProjectPassport
     from src.models.source import Source
 
@@ -84,6 +85,12 @@ class RawDocument(Base):
     )
 
     project_passports: Mapped[list[ProjectPassport]] = relationship(
+        back_populates="raw_document",
+        passive_deletes="all",
+        lazy="raise",
+    )
+
+    passport_generations: Mapped[list[PassportGeneration]] = relationship(
         back_populates="raw_document",
         passive_deletes="all",
         lazy="raise",
