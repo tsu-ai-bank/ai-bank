@@ -18,7 +18,7 @@ class FacultyCompetency(Base):
         UniqueConstraint(
             "faculty_id",
             "code",
-            name="uq_faculty_competencies_faculty_id_code",
+            name="uq_faculty_competencies_faculty_code",
         ),
     )
 

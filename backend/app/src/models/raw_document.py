@@ -12,6 +12,7 @@ from sqlalchemy import (
     Index,
     String,
     Text,
+    UniqueConstraint,
     func,
 )
 from sqlalchemy.orm import Mapped, mapped_column, relationship
@@ -31,7 +32,11 @@ class RawDocument(Base):
     __table_args__ = (
         CheckConstraint(
             "status IN ('RAW', 'REJECTED', 'CANDIDATE', 'GENERATED', 'APPROVED')",
-            name="ck_raw_documents_status",
+            name="chk_raw_documents_status",
+        ),
+        UniqueConstraint(
+            "url",
+            name="uq_raw_documents_url",
         ),
         Index("idx_raw_documents_published_at", "published_at"),
         Index("idx_raw_documents_status", "status"),
@@ -49,7 +54,7 @@ class RawDocument(Base):
         BigInteger, ForeignKey("organizations.id", ondelete="RESTRICT"), nullable=True
     )
 
-    url: Mapped[str] = mapped_column(Text, unique=True, nullable=False)
+    url: Mapped[str] = mapped_column(Text, nullable=False)
 
     title: Mapped[str] = mapped_column(Text, nullable=False)
 

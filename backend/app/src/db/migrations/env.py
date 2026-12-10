@@ -9,7 +9,6 @@ import src.models  # noqa: F401
 from src.core.config import get_settings
 from src.db.base import Base
 
-
 config = context.config
 
 if config.config_file_name is not None:
