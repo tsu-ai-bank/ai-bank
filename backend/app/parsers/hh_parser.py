@@ -1,16 +1,11 @@
-import html
-import json
-import re
 from datetime import datetime
 from typing import Optional
 import requests
 from bs4 import BeautifulSoup
-from .base_parser import BaseParser
 
 
 class HHParser(BaseParser):
     API_URL = "https://api.hh.ru/vacancies"
-    ORGANIZATION = "HeadHunter"
 
     def __init__(
         self,
@@ -18,17 +13,16 @@ class HHParser(BaseParser):
         access_token: Optional[str] = None,
         user_agent: str,
         search_text: str,
-        area: int = 1,
+        area: int = 1255,
         per_page: int = 20,
         max_pages: int = 2,
         fetch_details: bool = True,
         delay: float = 1.0,
-        respect_robots: bool = True,
+        respect_robots: bool = False,
         only_recent: bool = False,
     ):
         super().__init__(
             url=self.API_URL,
-            organization=self.ORGANIZATION,
             user_agent=user_agent,
             delay=delay,
             respect_robots=respect_robots,
@@ -77,16 +71,10 @@ class HHParser(BaseParser):
         return self._get_json(url)
 
     def extract_metadata(self, payload: dict) -> None:
-        """
-        Извлечь стандартные метаданные BaseParser
-        из JSON-объекта вакансии.
-        """
+        """Извлечь метаданные вакансии."""
         self.title = payload.get("name")
 
-        description_html = (
-            payload.get("description")
-            or ""
-        )
+        description_html = payload.get("description") or ""
 
         soup = BeautifulSoup(description_html, "html.parser")
         self.description = soup.get_text(" ", strip=True)
@@ -94,10 +82,8 @@ class HHParser(BaseParser):
         published_at = payload.get("published_at")
         self.publication_date = self.parse_date(published_at)
 
-
     def _build_record(self, payload: dict) -> dict:
-        """Преобразовать вакансию HH в документ для таблицы documents."""
-
+        """Преобразовать вакансию HH в документ."""
         self.extract_metadata(payload)
 
         description = self.clean_text(self.description or "")
@@ -117,21 +103,21 @@ class HHParser(BaseParser):
         if isinstance(published, datetime):
             published = published.date().isoformat()
 
+        employer = payload.get("employer") or {}
+        organization_name = employer.get("name")
+
         return {
-            "source_id": self.source_id,
-            "organization_id": None,
+            "organization_name": organization_name,
             "url": vacancy_url,
             "title": title,
             "description": description,
             "published_at": published,
             "text": description,
-            "status": "RAW",
         }
-
 
     def extract_records(self, *, force: bool = False) -> list[dict]:
         """
-        Получить вакансии и вернуть список отдельных документов.
+        Получить вакансии и вернуть список документов.
 
         force=True позволяет повторно запросить данные,
         даже если результат уже был получен ранее.
@@ -187,7 +173,6 @@ class HHParser(BaseParser):
         Реализация контракта BaseParser.
 
         Для получения отдельных вакансий используй extract_records().
-        Этот метод нужен для совместимости с run() базового класса.
         """
         records = self.extract_records()
 
@@ -195,3 +180,26 @@ class HHParser(BaseParser):
             record.get("text") or ""
             for record in records
         )
+
+
+
+
+import os
+from dotenv import load_dotenv
+
+# Загружаем переменные из backend/.env
+load_dotenv()
+
+parser = HHParser(
+    access_token=os.getenv("HH_ACCESS_TOKEN"),
+    user_agent=os.getenv("HH_USER_AGENT"),
+    search_text="Python разработчик",
+    per_page=10,
+    max_pages=1,
+    fetch_details=True, # False — быстрее (1 запрос на страницу), True — с полным описанием
+)
+
+# Получаем список словарей с вакансиями
+vacancies = parser.extract_records()
+
+print(vacancies)
