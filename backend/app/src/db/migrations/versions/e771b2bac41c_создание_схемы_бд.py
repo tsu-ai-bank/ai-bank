@@ -101,7 +101,6 @@ def upgrade() -> None:
         sa.Column(
             "updated_at",
             sa.DateTime(timezone=True),
-            server_default=sa.text("now()"),
             nullable=False,
         ),
         sa.Column("text", sa.Text(), nullable=False),
@@ -149,7 +148,6 @@ def upgrade() -> None:
         sa.Column(
             "updated_at",
             sa.DateTime(timezone=True),
-            server_default=sa.text("now()"),
             nullable=False,
         ),
         sa.CheckConstraint(
@@ -210,7 +208,6 @@ def upgrade() -> None:
         sa.Column(
             "updated_at",
             sa.DateTime(timezone=True),
-            server_default=sa.text("now()"),
             nullable=False,
         ),
         sa.CheckConstraint(
