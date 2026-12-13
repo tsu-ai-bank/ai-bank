@@ -96,8 +96,7 @@ class HHParser(BaseParser):
         vacancy_id = str(payload.get("id", ""))
 
         vacancy_url = (
-            payload.get("alternate_url")
-            or f"https://hh.ru/vacancy/{vacancy_id}"
+            payload.get("alternate_url") or f"https://hh.ru/vacancy/{vacancy_id}"
         )
 
         published = self.parse_date(payload.get("published_at"))
@@ -179,10 +178,7 @@ class HHParser(BaseParser):
         """
         records = self.extract_records()
 
-        return "\n\n".join(
-            record.get("text") or ""
-            for record in records
-        )
+        return "\n\n".join(record.get("text") or "" for record in records)
 
 
 def run_hh_parser(
