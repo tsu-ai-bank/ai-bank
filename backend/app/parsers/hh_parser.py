@@ -1,8 +1,8 @@
+import os
 from datetime import datetime
 from typing import Optional
-import requests
 from bs4 import BeautifulSoup
-
+from .base_parser import BaseParser
 
 class HHParser(BaseParser):
     API_URL = "https://api.hh.ru/vacancies"
@@ -11,6 +11,7 @@ class HHParser(BaseParser):
         self,
         *,
         access_token: Optional[str] = None,
+        organization: str = "HeadHunter",
         user_agent: str,
         search_text: str,
         area: int = 1255,
@@ -23,6 +24,7 @@ class HHParser(BaseParser):
     ):
         super().__init__(
             url=self.API_URL,
+            organization=organization,
             user_agent=user_agent,
             delay=delay,
             respect_robots=respect_robots,
@@ -86,10 +88,8 @@ class HHParser(BaseParser):
         """Преобразовать вакансию HH в документ."""
         self.extract_metadata(payload)
 
-        description = self.clean_text(self.description or "")
-
-        title = self.clean_field(self.title)
-        description = self.clean_field(description)
+        title = self.clean_field(self.clean_text(self.title or ""))
+        description = self.clean_field(self.clean_text(self.description or ""))
 
         vacancy_id = str(payload.get("id", ""))
 
@@ -107,7 +107,7 @@ class HHParser(BaseParser):
         organization_name = employer.get("name")
 
         return {
-            "organization_name": organization_name,
+            "organization": organization_name,
             "url": vacancy_url,
             "title": title,
             "description": description,
@@ -140,23 +140,18 @@ class HHParser(BaseParser):
                 if not vacancy_id:
                     continue
 
+                if self.only_recent:
+                    published = self.parse_date(vacancy.get("published_at"))
+
+                    if not self.is_recent(published, self.MAX_AGE_DAYS):
+                        continue
+
                 if self.fetch_details:
                     payload = self._get_vacancy_details(vacancy_id)
                 else:
                     payload = vacancy
 
                 record = self._build_record(payload)
-
-                if self.only_recent:
-                    published = self.parse_date(
-                        payload.get("published_at")
-                    )
-
-                    if not self.is_recent(
-                        published,
-                        self.MAX_AGE_DAYS,
-                    ):
-                        continue
 
                 records.append(record)
 
@@ -166,6 +161,12 @@ class HHParser(BaseParser):
                 break
 
         self._records_cache = records
+        return records
+
+    def run(self) -> list[dict]:
+        """Собрать вакансии и сохранить их в базу."""
+        records = self.extract_records()
+        self.save(records)
         return records
 
     def collect(self) -> str:
@@ -181,25 +182,24 @@ class HHParser(BaseParser):
             for record in records
         )
 
+def run_hh_parser(
+    search_text: str = "",
+    area: int = 1255,
+    max_pages: int = 5,
+    only_recent: bool = True,
+) -> list[dict]:
+    """Точка входа для планировщика задач."""
+    user_agent = os.getenv(
+        "HH_USER_AGENT",
+    )
+    access_token = os.getenv("HH_ACCESS_TOKEN")
 
-
-
-import os
-from dotenv import load_dotenv
-
-# Загружаем переменные из backend/.env
-load_dotenv()
-
-parser = HHParser(
-    access_token=os.getenv("HH_ACCESS_TOKEN"),
-    user_agent=os.getenv("HH_USER_AGENT"),
-    search_text="Python разработчик",
-    per_page=10,
-    max_pages=1,
-    fetch_details=True, # False — быстрее (1 запрос на страницу), True — с полным описанием
-)
-
-# Получаем список словарей с вакансиями
-vacancies = parser.extract_records()
-
-print(vacancies)
+    with HHParser(
+        user_agent=user_agent,
+        access_token=access_token,
+        search_text=search_text,
+        area=area,
+        max_pages=max_pages,
+        only_recent=only_recent,
+    ) as parser:
+        return parser.run()
