@@ -48,7 +48,7 @@
 | `collected_at` | `TIMESTAMPTZ` | NOT NULL, DEFAULT `now()` | Дата и время первого сбора |
 | `text` | `TEXT` | NOT NULL | Текст публикации |
 | `status` | `VARCHAR(16)` | NOT NULL, DEFAULT `'RAW'`, CHECK | Этап обработки |
-| `updated_at` | `TIMESTAMPTZ` | NOT NULL, DEFAULT `now()` | Дата последнего изменения записи |
+| `updated_at` | `TIMESTAMPTZ` | NOT NULL | Дата последнего изменения записи |
 
 Ограничение статуса:
 
@@ -93,7 +93,7 @@ CHECK (status IN ('RAW', 'REJECTED', 'CANDIDATE', 'GENERATED', 'APPROVED'))
 | `moderated_by_id` | `BIGINT` | FK → `moderators.id`, NULL, ON DELETE RESTRICT | Проверивший модератор |
 | `moderated_at` | `TIMESTAMPTZ` | NULL | Дата решения модератора |
 | `created_at` | `TIMESTAMPTZ` | NOT NULL, DEFAULT `now()` | Дата создания |
-| `updated_at` | `TIMESTAMPTZ` | NOT NULL, DEFAULT `now()` | Дата последнего изменения |
+| `updated_at` | `TIMESTAMPTZ` | NOT NULL | Дата последнего изменения |
 
 Ограничения:
 
@@ -128,7 +128,7 @@ CHECK (moderation_status IN ('PENDING', 'APPROVED', 'REJECTED'))
 | `faculty_id` | `BIGINT` | FK → `faculties.id`, NOT NULL, ON DELETE RESTRICT | Факультет, для которого выполнялась генерация |
 | `status` | `VARCHAR(16)` | NOT NULL, CHECK | Результат последней завершённой генерации |
 | `error` | `JSONB` | NULL, CHECK | Сериализованный объект `GenerationError` |
-| `updated_at` | `TIMESTAMPTZ` | NOT NULL, DEFAULT `now()` | Дата последнего изменения |
+| `updated_at` | `TIMESTAMPTZ` | NOT NULL | Дата последнего изменения |
 
 Ограничения:
 
