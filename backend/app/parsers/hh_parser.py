@@ -1,8 +1,10 @@
 import os
 from datetime import datetime
-from typing import Optional
+
 from bs4 import BeautifulSoup
+
 from .base_parser import BaseParser
+
 
 class HHParser(BaseParser):
     API_URL = "https://api.hh.ru/vacancies"
@@ -10,7 +12,7 @@ class HHParser(BaseParser):
     def __init__(
         self,
         *,
-        access_token: Optional[str] = None,
+        access_token: str | None = None,
         organization: str = "HeadHunter",
         user_agent: str,
         search_text: str,
@@ -181,6 +183,7 @@ class HHParser(BaseParser):
             record.get("text") or ""
             for record in records
         )
+
 
 def run_hh_parser(
     search_text: str = "",
