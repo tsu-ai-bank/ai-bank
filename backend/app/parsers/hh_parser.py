@@ -1,5 +1,4 @@
 import os
-from datetime import datetime
 
 from bs4 import BeautifulSoup
 
@@ -12,7 +11,7 @@ class HHParser(BaseParser):
     def __init__(
         self,
         *,
-        access_token: str | None = None,
+        access_token: str,
         organization: str = "HeadHunter",
         user_agent: str,
         search_text: str,
@@ -24,6 +23,16 @@ class HHParser(BaseParser):
         respect_robots: bool = False,
         only_recent: bool = False,
     ):
+        if not user_agent or not user_agent.strip():
+            raise ValueError(
+                "user_agent обязателен: HH требует осмысленный HH-User-Agent"
+            )
+
+        if not access_token or not access_token.strip():
+            raise ValueError(
+               "access_token обязателен: укажите HH_ACCESS_TOKEN в .env"
+            )
+
         super().__init__(
             url=self.API_URL,
             organization=organization,
@@ -87,22 +96,18 @@ class HHParser(BaseParser):
         self.publication_date = self.parse_date(published_at)
 
     def _build_record(self, payload: dict) -> dict:
-        """Преобразовать вакансию HH в документ."""
+        """Преобразовать вакансию HH в документ (контракт BaseParser.to_dict)."""
         self.extract_metadata(payload)
 
         title = self.clean_field(self.clean_text(self.title or ""))
         description = self.clean_field(self.clean_text(self.description or ""))
 
         vacancy_id = str(payload.get("id", ""))
-
         vacancy_url = (
             payload.get("alternate_url") or f"https://hh.ru/vacancy/{vacancy_id}"
         )
 
-        published = self.parse_date(payload.get("published_at"))
-
-        if isinstance(published, datetime):
-            published = published.date().isoformat()
+        published = self.publication_date
 
         employer = payload.get("employer") or {}
         organization_name = employer.get("name")
@@ -110,9 +115,10 @@ class HHParser(BaseParser):
         return {
             "organization": organization_name,
             "url": vacancy_url,
+            "domain": "hh.ru",
             "title": title,
             "description": description,
-            "published_at": published,
+            "publication_date": published,
             "text": description,
         }
 
@@ -188,13 +194,23 @@ def run_hh_parser(
     only_recent: bool = True,
 ) -> list[dict]:
     """Точка входа для планировщика задач."""
-    user_agent = os.getenv(
-        "HH_USER_AGENT",
-    )
+    user_agent = os.getenv("HH_USER_AGENT")
+
+    if not user_agent or not user_agent.strip():
+        raise RuntimeError(
+            "HH_USER_AGENT не задан. Укажите его в .env "
+        )
+
     access_token = os.getenv("HH_ACCESS_TOKEN")
 
+    if not access_token or not access_token.strip():
+        raise RuntimeError(
+            "HH_ACCESS_TOKEN не задан. Укажите его в .env "
+            "(или уберите требование, если поиск работает без авторизации)."
+        )
+
     with HHParser(
-        user_agent=user_agent,
+        user_agent=user_agent.strip(),
         access_token=access_token,
         search_text=search_text,
         area=area,
