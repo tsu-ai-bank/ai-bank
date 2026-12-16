@@ -2,7 +2,8 @@ import json
 from datetime import UTC, datetime
 
 import pytest
-from app.parsers.hh_parser import HHParser
+
+from parsers.hh_parser import HHParser
 
 # ---------- helpers ----------
 

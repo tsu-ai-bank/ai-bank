@@ -1,5 +1,6 @@
 import pytest
-from app.parsers.hh_parser import HHParser
+
+from parsers.hh_parser import HHParser
 
 
 @pytest.fixture
