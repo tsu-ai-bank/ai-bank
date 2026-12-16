@@ -1,8 +1,4 @@
-import json
-from pathlib import Path
-
 import pytest
-
 from app.parsers.hh_parser import HHParser
 
 
@@ -11,7 +7,7 @@ def parser():
     """HHParser с фиктивным user_agent и токеном, без сети (fetch_details=False)."""
     p = HHParser(
         user_agent="TestParser/1.0 (test@example.com)",
-        access_token="test-token",          # ← добавили
+        access_token="test-token",  # ← добавили
         search_text="Python",
         area=1,
         per_page=2,

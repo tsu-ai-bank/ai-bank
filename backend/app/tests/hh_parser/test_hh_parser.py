@@ -1,12 +1,11 @@
 import json
-from datetime import datetime, timezone
+from datetime import UTC, datetime
 
 import pytest
-
 from app.parsers.hh_parser import HHParser
 
-
 # ---------- helpers ----------
+
 
 def _json_default(obj):
     if isinstance(obj, datetime):
@@ -15,6 +14,7 @@ def _json_default(obj):
 
 
 # ---------- _build_record ----------
+
 
 def test_build_record_fields(parser, vacancy_detail):
     rec = parser._build_record(vacancy_detail)
@@ -48,6 +48,7 @@ def test_build_record_url_fallback(parser):
 
 # ---------- extract_records ----------
 
+
 def test_extract_records_uses_search(parser, mocker, search_page):
     mocker.patch.object(parser, "_get_search_page", return_value=search_page)
 
@@ -77,7 +78,9 @@ def test_extract_records_force_refetch(parser, mocker, search_page):
 
 
 def test_extract_records_stops_on_empty(parser, mocker):
-    mocker.patch.object(parser, "_get_search_page", return_value={"items": [], "pages": 0})
+    mocker.patch.object(
+        parser, "_get_search_page", return_value={"items": [], "pages": 0}
+    )
     assert parser.extract_records() == []
 
 
@@ -104,12 +107,17 @@ def test_extract_records_skips_missing_id(parser, mocker):
 def test_extract_records_only_recent(parser, mocker):
     parser.only_recent = True
     old = "2000-01-01T00:00:00+00:00"
-    fresh = datetime.now(timezone.utc).isoformat()
+    fresh = datetime.now(UTC).isoformat()
 
     page = {
         "items": [
             {"id": "1", "name": "Old", "employer": {"name": "X"}, "published_at": old},
-            {"id": "2", "name": "Fresh", "employer": {"name": "Y"}, "published_at": fresh},
+            {
+                "id": "2",
+                "name": "Fresh",
+                "employer": {"name": "Y"},
+                "published_at": fresh,
+            },
         ],
         "pages": 1,
     }
@@ -120,6 +128,7 @@ def test_extract_records_only_recent(parser, mocker):
 
 
 # ---------- fetch_details ----------
+
 
 def test_extract_records_fetch_details(parser, mocker, search_page, vacancy_detail):
     parser.fetch_details = True
@@ -136,15 +145,14 @@ def test_extract_records_fetch_details(parser, mocker, search_page, vacancy_deta
 
 # ---------- JSON serialization ----------
 
+
 def test_records_serialize_to_json(parser, mocker, search_page, tmp_path):
     mocker.patch.object(parser, "_get_search_page", return_value=search_page)
     records = parser.extract_records()
 
     out = tmp_path / "vacancies.json"
     with out.open("w", encoding="utf-8") as f:
-        json.dump(
-            records[:10], f, ensure_ascii=False, indent=2, default=_json_default
-        )
+        json.dump(records[:10], f, ensure_ascii=False, indent=2, default=_json_default)
 
     loaded = json.loads(out.read_text(encoding="utf-8"))
     assert len(loaded) == 2
@@ -153,9 +161,10 @@ def test_records_serialize_to_json(parser, mocker, search_page, tmp_path):
 
 # ---------- валидация аргументов ----------
 
+
 def test_empty_user_agent_raises():
     with pytest.raises(ValueError):
-        HHParser(user_agent="", access_token="t", search_text="x")   # ← токен
+        HHParser(user_agent="", access_token="t", search_text="x")  # ← токен
 
 
 def test_whitespace_user_agent_raises():
@@ -174,9 +183,11 @@ def test_whitespace_access_token_raises():
 
 
 def test_per_page_clamped():
-    p = HHParser(user_agent="A/1.0 (a@b.com)", access_token="t",
-                 search_text="x", per_page=500)
+    p = HHParser(
+        user_agent="A/1.0 (a@b.com)", access_token="t", search_text="x", per_page=500
+    )
     assert p.per_page == 100
-    p2 = HHParser(user_agent="A/1.0 (a@b.com)", access_token="t",
-                  search_text="x", per_page=0)
+    p2 = HHParser(
+        user_agent="A/1.0 (a@b.com)", access_token="t", search_text="x", per_page=0
+    )
     assert p2.per_page == 1
