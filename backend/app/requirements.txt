@@ -6,3 +6,4 @@ asyncpg==0.30
 alembic>=1.14,<2.0
 httpx==0.28.1
 requests==2.32.3
+beautifulsoup4==4.12.3
