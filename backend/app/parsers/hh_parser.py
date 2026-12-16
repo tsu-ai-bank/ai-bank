@@ -29,9 +29,7 @@ class HHParser(BaseParser):
             )
 
         if not access_token or not access_token.strip():
-            raise ValueError(
-               "access_token обязателен: укажите HH_ACCESS_TOKEN в .env"
-            )
+            raise ValueError("access_token обязателен: укажите HH_ACCESS_TOKEN в .env")
 
         super().__init__(
             url=self.API_URL,
@@ -197,9 +195,7 @@ def run_hh_parser(
     user_agent = os.getenv("HH_USER_AGENT")
 
     if not user_agent or not user_agent.strip():
-        raise RuntimeError(
-            "HH_USER_AGENT не задан. Укажите его в .env "
-        )
+        raise RuntimeError("HH_USER_AGENT не задан. Укажите его в .env ")
 
     access_token = os.getenv("HH_ACCESS_TOKEN")
 
