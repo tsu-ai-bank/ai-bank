@@ -1,4 +1,4 @@
-"""HTML-парсер: карточки по конфигу, полный текст — по ссылкам. Пагинация — в collect()"""
+"""HTML-парсер: карточки по конфигу, полный текст — по ссылкам"""
 
 import copy
 import html as _html
@@ -12,10 +12,11 @@ import requests
 import soupsieve
 from bs4 import BeautifulSoup
 
-from base_parser import BaseParser, RobotsDisallowedError
-from site_configs import FieldSpec, SiteConfig, SITE_CONFIGS
+from .base_parser import BaseParser, RobotsDisallowedError
+from .site_configs import SITE_CONFIGS, FieldSpec, SiteConfig
 
 logger = logging.getLogger(__name__)
+
 
 class HTMLParser(BaseParser):
     """HTML-парсер. Конфиги берутся из site_configs.SITE_CONFIGS по self.domain."""
@@ -58,7 +59,7 @@ class HTMLParser(BaseParser):
         self._records_cache: list[dict] | None = None
 
     def collect(self) -> str:
-        """Собрать карточки со страницы списка (и пагинации). Полный текст — в extract_records."""
+        """Собрать карточки со страницы. Полный текст — в extract_records."""
         resp = self.fetch()
         html = resp.text
         self.final_url = resp.url or self.url
@@ -78,11 +79,7 @@ class HTMLParser(BaseParser):
             self.card_count = len(structured)
             self.items = self._fresh_items(structured)
 
-            if (
-                self.items
-                and cfg.pagination is not None
-                and self._should_paginate(cfg)
-            ):
+            if self.items and cfg.pagination is not None and self._should_paginate(cfg):
                 extra = self._crawl_pages(cfg)
                 self.items.extend(extra)
 
@@ -112,10 +109,10 @@ class HTMLParser(BaseParser):
 
     def extract_records(self, *, force: bool = False) -> list[dict]:
         """
-        Список документов: каждая карточка — отдельная запись.
+        Список: каждая карточка — отдельная запись.
 
         Логика:
-        - если в карточке есть url → переход им и берём полный текст;
+        - если в карточке есть url → переходим и берём полный текст;
         - если url нет (или деталь не удалось получить) → используем данные с карточки.
         """
         if self._records_cache is not None and not force:
@@ -150,7 +147,8 @@ class HTMLParser(BaseParser):
                     "url": item_url,
                     "domain": domain,
                     "title": title,
-                    "description": self.clean_field(row.get("description")),
+                    #"description": self.clean_field(row.get("description")),
+                    "description": self.description,
                     "publication_date": pub,
                     "text": text,
                 }
@@ -238,7 +236,7 @@ class HTMLParser(BaseParser):
         return max(dates) if dates else None
 
     def _fresh_items(self, items: list[dict]) -> list[dict]:
-        """Только свежие карточки. Нет даты — считается свежей, как в базе."""
+        """Только свежие карточки. Нет даты — считается свежей"""
         return [
             row
             for row in items
@@ -282,7 +280,11 @@ class HTMLParser(BaseParser):
                 ) as p:
                     p.MAX_AGE_DAYS = self.MAX_AGE_DAYS
                     p.collect()
-            except (requests.RequestException, RobotsDisallowedError, ValueError) as exc:
+            except (
+                requests.RequestException,
+                RobotsDisallowedError,
+                ValueError,
+            ) as exc:
                 self.pagination_error = exc
                 logger.warning(
                     "pagination stopped at page %d of %s: %s: %s",
@@ -328,8 +330,9 @@ class HTMLParser(BaseParser):
         text = self._TAG_RE.sub(" ", text)
         return _html.unescape(text)
 
+
 def run_html_parser(url: str, organization: str) -> list[dict]:
-    """Точка входа: собрать карточки по URL, сохранить, вернуть список документов."""
+    """Точка входа: карточки по URL, сохранить, вернуть список документов."""
     with HTMLParser(url, organization) as p:
         records = p.extract_records()
         try:

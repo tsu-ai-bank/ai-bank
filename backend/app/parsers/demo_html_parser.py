@@ -1,13 +1,11 @@
-"""Демо: прогон HTMLParser по живым сайтам, вывод полных записей."""
+"""прогон HTMLParser по сайтам, вывод полных записей."""
 
 from pprint import pprint
 
-from html_parser import HTMLParser
+from .html_parser import HTMLParser
 
 SITES = [
     ("https://www.micran.ru/about/news/", "АО НПФ «Микран»"),
-    ("https://tomsk.mk.ru/", "МК в Томске"),
-    ("https://www.tvtomsk.ru/", "Вести-Томск"),
     ("https://www.tomsk.ru/", "TOMSK.RU"),
 ]
 
@@ -19,6 +17,7 @@ for url, org in SITES:
     print("org:", org)
     try:
         with HTMLParser(url, org) as p:
+            p.run()
             records = p.extract_records()
 
         print("records:", len(records))
