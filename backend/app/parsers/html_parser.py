@@ -147,7 +147,7 @@ class HTMLParser(BaseParser):
                     "url": item_url,
                     "domain": domain,
                     "title": title,
-                    #"description": self.clean_field(row.get("description")),
+                    # "description": self.clean_field(row.get("description")),
                     "description": self.description,
                     "publication_date": pub,
                     "text": text,

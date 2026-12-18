@@ -59,6 +59,7 @@ def example_config(monkeypatch):
 def make_parser(monkeypatch, list_html, detail_html=None, url="https://example.ru/"):
     """HTMLParser с подменённым fetch(): список и деталь — из строк."""
     parser = HTMLParser(url, "Тест")
+
     def fake_fetch(u=None, **_kwargs):
         u = u or url
         if u.endswith("/v/1"):
@@ -103,9 +104,7 @@ def test_no_cards_logs_warning_and_returns_empty(monkeypatch, example_config, ca
 
     assert parser.items == []
     assert text == ""
-    assert any(
-        "no matching SiteConfig or cards" in r.message for r in caplog.records
-    )
+    assert any("no matching SiteConfig or cards" in r.message for r in caplog.records)
 
 
 def test_no_config_logs_warning_and_returns_empty(monkeypatch, caplog):
@@ -122,6 +121,4 @@ def test_no_config_logs_warning_and_returns_empty(monkeypatch, caplog):
 
     assert parser.items == []
     assert text == ""
-    assert any(
-        "no matching SiteConfig or cards" in r.message for r in caplog.records
-    )
+    assert any("no matching SiteConfig or cards" in r.message for r in caplog.records)
