@@ -297,6 +297,23 @@ Pydantic-схемой `RawDocumentCreate` из `src/schemas/raw_document.py`.
 - `saved` — количество сохранённых документов.
 - `skipped` — количество пропущенных дубликатов.
 
+#### Использование
+
+Для синхронных парсеров:
+
+```python
+from src.services.raw_documents import save_raw_documents_sync
+
+result = save_raw_documents_sync(documents)
+```
+
+Для асинхронного кода:
+
+```python
+from src.services.raw_documents import save_raw_documents
+
+result = await save_raw_documents(documents)
+```
 ### Тесты и линтер
 
 Установите зависимости разработки в созданное окружение. Из корня
