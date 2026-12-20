@@ -1,10 +1,12 @@
+import asyncio
 from datetime import datetime
 from urllib.parse import urlsplit
 
 from sqlalchemy import func, select
 from sqlalchemy.dialects.postgresql import insert
-from sqlalchemy.ext.asyncio import AsyncSession
+from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker, create_async_engine
 
+from src.core.config import get_settings
 from src.core.time import utc_now
 from src.core.url import normalize_url
 from src.models import Organization, RawDocument, Source
@@ -37,8 +39,7 @@ async def get_or_create_source(
 
 
 async def get_or_create_organization(
-    session: AsyncSession,
-    name: str | None,
+    session: AsyncSession, name: str | None
 ) -> int | None:
 
     if name is None:
@@ -70,8 +71,16 @@ async def get_or_create_organization(
     return organization.id
 
 
-async def save_raw_documents(documents: list[dict]) -> dict[str, int]:
-    from src.db.session import async_session_factory
+async def save_raw_documents(
+    documents: list[dict],
+    *,
+    session_factory: async_sessionmaker[AsyncSession] | None = None,
+) -> dict[str, int]:
+
+    if session_factory is None:
+        from src.db.session import async_session_factory
+
+        session_factory = async_session_factory
 
     validated_documents = [
         RawDocumentCreate.model_validate(document) for document in documents
@@ -80,7 +89,7 @@ async def save_raw_documents(documents: list[dict]) -> dict[str, int]:
     saved = 0
     skipped = 0
 
-    async with async_session_factory.begin() as session:
+    async with session_factory.begin() as session:
         await session.execute(select(func.pg_advisory_xact_lock(14, 1)))
 
         for document in validated_documents:
@@ -140,3 +149,22 @@ async def save_raw_documents(documents: list[dict]) -> dict[str, int]:
         "saved": saved,
         "skipped": skipped,
     }
+
+
+async def _save_with_own_engine(documents: list[dict]) -> dict[str, int]:
+    database_url = get_settings().database_url
+
+    if not database_url:
+        raise RuntimeError("DATABASE_URL is not configured")
+
+    engine = create_async_engine(database_url, pool_pre_ping=True)
+    session_factory = async_sessionmaker(engine, expire_on_commit=False)
+
+    try:
+        return await save_raw_documents(documents, session_factory=session_factory)
+    finally:
+        await engine.dispose()
+
+
+def save_raw_documents_sync(documents: list[dict]) -> dict[str, int]:
+    return asyncio.run(_save_with_own_engine(documents))
