@@ -1,5 +1,18 @@
 services:
+  # api, worker и beat в проде берут готовый образ из GHCR, а не собирают его
   api:
+    build: !reset null
+    image: ghcr.io/tsu-ai-bank/ai-bank-backend:${IMAGE_TAG:-latest}
+    pull_policy: always
+    restart: unless-stopped
+
+  worker:
+    build: !reset null
+    image: ghcr.io/tsu-ai-bank/ai-bank-backend:${IMAGE_TAG:-latest}
+    pull_policy: always
+    restart: unless-stopped
+
+  beat:
     build: !reset null
     image: ghcr.io/tsu-ai-bank/ai-bank-backend:${IMAGE_TAG:-latest}
     pull_policy: always

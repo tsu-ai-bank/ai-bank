@@ -6,21 +6,61 @@ x-logging: &default-logging
     max-size: "10m"
     max-file: "3"
 
+# общее для api, worker и beat: один образ, одни переменные
+x-backend: &backend
+  build: ./backend
+  logging: *default-logging
+  env_file:
+    - path: .env
+      required: false
+  environment:
+    DATABASE_URL: postgresql+asyncpg://${POSTGRES_USER}:${POSTGRES_PASSWORD}@postgres:5432/${POSTGRES_DB}
+    REDIS_URL: redis://redis:6379/0
+  depends_on:
+    postgres:
+      condition: service_healthy
+    redis:
+      condition: service_healthy
+
 services:
   api:
-    build: ./backend
-    logging: *default-logging
-    env_file:
-      - path: .env
-        required: false
-    environment:
-      DATABASE_URL: postgresql+asyncpg://${POSTGRES_USER}:${POSTGRES_PASSWORD}@postgres:5432/${POSTGRES_DB}
-      REDIS_URL: redis://redis:6379/0
-    depends_on:
-      postgres:
-        condition: service_healthy
-      redis:
-        condition: service_healthy
+    <<: *backend
+
+  # выполняет фоновые задачи (парсеры, генерация паспортов)
+  worker:
+    <<: *backend
+    command:
+      - celery
+      - -A
+      - src.workers.celery_app:celery_app
+      - worker
+      - --loglevel=info
+      - --concurrency=2              # не больше 2 задач одновременно
+      - --max-tasks-per-child=50     # процесс перезапускается после 50 задач
+      - --max-memory-per-child=400000  # ...или если съел больше ~400 МБ
+    mem_limit: 1g
+    # при остановке дать задачам доделаться
+    stop_grace_period: 60s
+    healthcheck:
+      test: ["CMD-SHELL", "celery -A src.workers.celery_app:celery_app inspect ping -d celery@$$HOSTNAME --timeout 10"]
+      interval: 60s
+      timeout: 20s
+      start_period: 30s
+      retries: 3
+
+  # ставит задачи в очередь по расписанию из src/workers/schedule.py
+  # должен быть ровно один экземпляр, иначе задачи будут дублироваться
+  beat:
+    <<: *backend
+    command:
+      - celery
+      - -A
+      - src.workers.celery_app:celery_app
+      - beat
+      - --loglevel=info
+      # /app принадлежит root, писать файл расписания можно только в /tmp
+      - --schedule=/tmp/celerybeat-schedule
+    mem_limit: 256m
 
   postgres:
     image: postgres:16-alpine

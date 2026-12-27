@@ -1,7 +1,7 @@
 # Деплой и эксплуатация
 
 Прод — одна ВМ ТГУ (Ubuntu 24.04), проект в `/opt/aibank`, ветка `main`.
-Стек поднимается через Docker Compose: `api`, `postgres`, `redis`, `nginx` (порты 80 и 443).
+Стек поднимается через Docker Compose: `api`, `worker` и `beat` (Celery), `postgres`, `redis`, `nginx` (порты 80 и 443).
 Сайт: https://industry-tasks.tsu.ru/ (HTTP редиректит на HTTPS).
 
 Все команды ниже выполняются на сервере из `/opt/aibank`.
@@ -51,6 +51,52 @@ journalctl -u aibank-backup.service -n 50 --no-pager   # бэкап
 ```
 
 Логи контейнеров ротируются: 3 файла по 10 МБ на сервис.
+
+## Фоновые задачи (Celery)
+
+`api`, `worker` и `beat` — один и тот же образ, разная команда запуска:
+
+- `worker` выполняет задачи (парсеры, генерация паспортов). Не больше 2 задач одновременно,
+  лимит памяти контейнера 1 ГБ. Процесс воркера перезапускается после 50 задач или если
+  занял больше ~400 МБ — так утечки памяти не копятся.
+- `beat` по расписанию из `backend/app/src/workers/schedule.py` кладёт задачи в очередь (Redis).
+  Время расписания — UTC. Должен быть **ровно один** `beat`, иначе задачи задвоятся.
+
+Очередь хранится в Redis, поэтому задачи, поставленные во время перезапуска воркера, не теряются.
+При остановке воркеру даётся 60 секунд, чтобы доделать текущие задачи.
+
+```sh
+dc ps worker beat                        # оба Up, у worker статус (healthy)
+dc logs -f --tail 100 worker             # что выполняется, ошибки задач
+dc logs --tail 50 beat                   # что и когда поставлено в очередь
+```
+
+Проверить, что воркер отвечает и чем занят:
+
+```sh
+dc exec worker celery -A src.workers.celery_app:celery_app inspect ping
+dc exec worker celery -A src.workers.celery_app:celery_app inspect active     # выполняются сейчас
+dc exec worker celery -A src.workers.celery_app:celery_app inspect scheduled  # отложенные
+```
+
+Запустить задачу вручную, не дожидаясь расписания (имя задачи — из `tasks.py`):
+
+```sh
+dc exec worker celery -A src.workers.celery_app:celery_app call workers.ping
+```
+
+Перезапустить (например, если воркер завис):
+
+```sh
+dc restart worker
+dc restart beat
+```
+
+Очистить очередь от накопившихся задач (удаляет **все** ждущие задачи):
+
+```sh
+dc exec worker celery -A src.workers.celery_app:celery_app purge
+```
 
 ## Откат на предыдущую версию
 
