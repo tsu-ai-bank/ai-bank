@@ -53,8 +53,12 @@ jobs:
       - name: Ruff (формат)
         run: ruff format --check .
 
+      # накатить, откатить всё и накатить снова: проверяет и upgrade, и downgrade
       - name: Миграции на чистую базу
-        run: alembic upgrade head
+        run: |
+          alembic upgrade head
+          alembic downgrade base
+          alembic upgrade head
 
       - name: Тесты
         run: pytest -rs

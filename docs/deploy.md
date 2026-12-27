@@ -19,7 +19,9 @@ alias dc='sudo docker compose -f docker-compose.yml -f docker-compose.prod.yml'
 2. PR `develop` → `main` (merge commit).
 3. GitHub Actions собирает образ `ghcr.io/tsu-ai-bank/ai-bank-backend` с тегами `latest` и `<sha коммита>`.
 4. На сервере `aibank-update.timer` раз в 5 минут запускает `deploy/update.sh`:
-   `git pull` ветки `main` + `docker compose up -d` (подтягивает новый `latest`).
+   `git pull` ветки `main` → скачать новый образ `latest` → если есть новые миграции,
+   бэкап и `alembic upgrade head` → `docker compose up -d`.
+   Если миграция упала, `api` остаётся на старой версии (подробнее в разделе «Миграции базы»).
 
 То есть через ~5–10 минут после мержа в `main` релиз сам на проде. Заходить на сервер не нужно.
 
@@ -74,7 +76,8 @@ journalctl -u aibank-backup.service -n 50 --no-pager   # бэкап
 
 - `aibank-backup.timer` каждую ночь в 03:00 (Томск) запускает `deploy/backup.sh`.
 - Дампы (`pg_dump -Fc`) лежат в `/var/backups/aibank/`:
-  `daily/` — последние 7, `weekly/` — 4 воскресных.
+  `daily/` — последние 7, `weekly/` — 4 воскресных,
+  `pre-migrate/` — последние 7, сделанные автообновлением перед миграциями.
 - Каждый дамп проверяется `pg_restore --list` перед сохранением.
 
 Сделать бэкап прямо сейчас (например, перед миграцией):
@@ -96,6 +99,55 @@ dc exec -T postgres sh -c 'pg_restore -U "$POSTGRES_USER" -d "$POSTGRES_DB" --cl
 dc start api
 curl -s https://industry-tasks.tsu.ru/api/health
 ```
+
+## Миграции базы
+
+Схема БД меняется только миграциями Alembic (`backend/app/src/db/migrations/versions/`).
+На проде их применяет `deploy/update.sh`:
+
+1. Скачивает новый образ `api` — миграции берутся из него.
+2. Спрашивает `alembic current`. Если база не на последней миграции (нет `(head)`):
+   - делает бэкап в `/var/backups/aibank/pre-migrate/`;
+   - запускает `alembic upgrade head` в одноразовом контейнере из нового образа.
+3. Только после успешной миграции делает `docker compose up -d` — стартует новый `api`.
+
+Если миграция упала, скрипт останавливается: старый `api` продолжает работать,
+`aibank-update.service` помечается как failed, текст ошибки — в журнале.
+Через 5 минут таймер попробует ещё раз (и снова сделает бэкап), так что ошибку нужно чинить.
+
+```sh
+systemctl status aibank-update.service --no-pager      # failed или нет
+journalctl -u aibank-update.service -n 100 --no-pager  # текст ошибки alembic
+```
+
+### Вручную
+
+```sh
+dc run --rm --no-deps api alembic current     # на какой миграции база
+dc run --rm --no-deps api alembic history     # список миграций
+sudo systemctl start aibank-backup.service    # бэкап перед ручными действиями
+dc run --rm --no-deps api alembic upgrade head
+```
+
+### Откат миграции
+
+Сначала остановить автообновление, иначе через 5 минут оно снова накатит миграцию:
+
+```sh
+sudo systemctl stop aibank-update.timer
+sudo systemctl start aibank-backup.service    # свежий бэкап
+dc run --rm --no-deps api alembic downgrade -1   # на одну миграцию назад
+```
+
+Дальше вернуть `api` на версию, которая работает со старой схемой
+(см. «Откат на предыдущую версию»), починить миграцию в коде через PR и включить таймер.
+
+`downgrade` может удалить данные (например, удаляет колонку вместе с содержимым).
+Если данные важнее, вместо `downgrade` восстановить дамп из `pre-migrate/`
+(раздел «Восстановление»).
+
+CI на каждом PR прогоняет `upgrade head` → `downgrade base` → `upgrade head` на чистой базе,
+так что сломанный `downgrade` будет виден ещё до мержа.
 
 ## HTTPS-сертификат
 
