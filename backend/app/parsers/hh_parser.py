@@ -100,10 +100,8 @@ class HHParser(BaseParser):
         title = self.clean_field(self.clean_text(self.title or ""))
         description = self.clean_field(self.clean_text(self.description or ""))
 
-        vacancy_id = str(payload.get("id", ""))
-        vacancy_url = (
-            payload.get("alternate_url") or f"https://hh.ru/vacancy/{vacancy_id}"
-        )
+        vacancy_id = str(payload.get("id", "")).strip()
+        vacancy_url = f"https://hh.ru/vacancy/{vacancy_id}" if vacancy_id else ""
 
         published = self.publication_date
 
@@ -120,53 +118,56 @@ class HHParser(BaseParser):
             "text": description,
         }
 
-    def extract_records(self, *, force: bool = False) -> list[dict]:
-        """
-        Получить вакансии и вернуть список документов.
+        def extract_records(self, *, force: bool = False) -> list[dict]:
+            """
+            Получить вакансии и вернуть список документов.
 
-        force=True позволяет повторно запросить данные,
-        даже если результат уже был получен ранее.
-        """
-        if self._records_cache is not None and not force:
-            return self._records_cache
+            force=True позволяет повторно запросить данные,
+            даже если результат уже был получен ранее.
+            """
+            if self._records_cache is not None and not force:
+                return self._records_cache
 
-        records = []
+            records = []
 
-        for page in range(self.max_pages):
-            search_result = self._get_search_page(page)
-            vacancies = search_result.get("items", [])
+            for page in range(self.max_pages):
+                search_result = self._get_search_page(page)
+                vacancies = search_result.get("items", [])
 
-            if not vacancies:
-                break
+                if not vacancies:
+                    break
 
-            for vacancy in vacancies:
-                vacancy_id = str(vacancy.get("id", ""))
+                for vacancy in vacancies:
+                    vacancy_id = str(vacancy.get("id", ""))
 
-                if not vacancy_id:
-                    continue
-
-                if self.only_recent:
-                    published = self.parse_date(vacancy.get("published_at"))
-
-                    if not self.is_recent(published, self.MAX_AGE_DAYS):
+                    if not vacancy_id:
                         continue
 
-                if self.fetch_details:
-                    payload = self._get_vacancy_details(vacancy_id)
-                else:
-                    payload = vacancy
+                    if self.only_recent:
+                        published = self.parse_date(vacancy.get("published_at"))
 
-                record = self._build_record(payload)
+                        if not self.is_recent(published, self.MAX_AGE_DAYS):
+                            continue
 
-                records.append(record)
+                    if self.fetch_details:
+                        payload = self._get_vacancy_details(vacancy_id)
+                    else:
+                        payload = vacancy
 
-            total_pages = search_result.get("pages", 0)
+                    record = self._build_record(payload)
 
-            if page + 1 >= total_pages:
-                break
+                    if not (record.get("text") or "").strip():
+                        continue
 
-        self._records_cache = records
-        return records
+                    records.append(record)
+
+                total_pages = search_result.get("pages", 0)
+
+                if page + 1 >= total_pages:
+                    break
+
+            self._records_cache = records
+            return records
 
     def run(self) -> list[dict]:
         """Собрать вакансии и сохранить их в базу."""
