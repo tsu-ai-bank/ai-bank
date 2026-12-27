@@ -17,6 +17,24 @@ jobs:
     defaults:
       run:
         working-directory: backend/app
+    # одноразовая база для тестов, живёт только во время прогона
+    services:
+      postgres:
+        image: postgres:16-alpine
+        env:
+          POSTGRES_USER: aibank
+          POSTGRES_PASSWORD: aibank
+          POSTGRES_DB: aibank_test
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U aibank -d aibank_test"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
+    env:
+      DATABASE_URL: postgresql+asyncpg://aibank:aibank@localhost:5432/aibank_test
+      TEST_DATABASE_URL: postgresql+asyncpg://aibank:aibank@localhost:5432/aibank_test
     steps:
       - uses: actions/checkout@v4
 
@@ -35,5 +53,8 @@ jobs:
       - name: Ruff (формат)
         run: ruff format --check .
 
+      - name: Миграции на чистую базу
+        run: alembic upgrade head
+
       - name: Тесты
-        run: pytest
+        run: pytest -rs
